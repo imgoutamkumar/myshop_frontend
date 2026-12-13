@@ -249,3 +249,43 @@
     animation: none !important;
   }
 }
+
+
+/* Cute Dangling Legs Animation for Sitting Card Character */
+@keyframes legSwingLeft {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes legSwingRight {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(-14deg); }
+}
+
+@keyframes sitBreathing {
+  0%, 100% { transform: translateY(0px) scaleY(1); }
+  50% { transform: translateY(-2px) scaleY(1.02); }
+}
+
+.animate-leg-left {
+  animation: legSwingLeft 1.7s ease-in-out infinite;
+  transform-origin: 42px 58px;
+}
+
+.animate-leg-right {
+  animation: legSwingRight 1.7s ease-in-out infinite;
+  transform-origin: 68px 58px;
+}
+
+.animate-sit-breath {
+  animation: sitBreathing 2.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-leg-left,
+  .animate-leg-right,
+  .animate-sit-breath {
+    animation: none !important;
+  }
+}

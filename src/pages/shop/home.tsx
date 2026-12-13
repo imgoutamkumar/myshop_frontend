@@ -21,7 +21,12 @@ const Loader = () => (
   <div className="w-full h-64 bg-gradient-to-r from-[#FFF0F5] via-white to-[#FFF0F5] animate-pulse rounded-[2rem] border border-pink-100/80" />
 );
 
-const SectionHeader = ({ badge, title, align = "center", action }) => (
+const SectionHeader = ({ badge, title, align = "center", action }: {
+  badge: string;
+  title: string;
+  align?: "center" | "between";
+  action?: React.ReactNode;
+}) => (
   <div
     className={`flex flex-col ${
       align === "between"
