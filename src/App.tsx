@@ -33,7 +33,7 @@ function App() {
       // test link stay_primary_portrait
       {/* <Route path='/products' element={<AllProducts />} /> */}
       {/* <Route path="/shop/product/:productId" element={<ProductDetails />} /> */}
-       {/* <Route path="/shop/home" element={<Home />} /> */}
+       <Route path="/shop/home" element={<Home />} />
       // test link end
 
       <Route path='/auth' element={<AuthLayout />} >
@@ -42,10 +42,10 @@ function App() {
       </Route>
 
       <Route element={<RoleGuard allowedRoles={["user"]} />}>
-        <Route path='/shop' element={<ShopLayout />} >
+         <Route path='/shop' element={<ShopLayout />} >
           <Route path='profile/:id' element={<Profile />} />
            <Route path='profile' element={<UserProfile />} />
-          <Route path="home" element={<Home />} />
+          {/* <Route path="home" element={<Home />} /> */}
           <Route path="wishlist" element={<Wishlist />} />
           <Route path='cart' element={<Cart />} />
           <Route path='products' element={<AllProducts />} />

@@ -1,3 +1,5 @@
+/* 1. FONT IMPORT MUST BE AT THE VERY TOP */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Quicksand:wght@400;500;600&display=swap');
 @import "tailwindcss";
 @import "tw-animate-css";
 
@@ -119,5 +121,131 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* 2. YARN MASCOT ANIMATIONS & KOREAN BACKGROUND AT THE BOTTOM */
+@keyframes yarnFloat {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-8px) rotate(2deg); }
+}
+
+@keyframes yarnShadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.35; }
+  50% { transform: scaleX(0.75); opacity: 0.18; }
+}
+
+@keyframes yarnBlink {
+  0%, 44%, 48%, 100% { transform: scaleY(1); }
+  46% { transform: scaleY(0.1); }
+}
+
+@keyframes yarnStroll {
+  0% { transform: translateX(-10%) rotate(0deg); }
+  50% { transform: translateX(calc(100vw - 80px)) rotate(360deg); }
+  100% { transform: translateX(-10%) rotate(0deg); }
+}
+
+.animate-yarn-float {
+  animation: yarnFloat 3.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-yarn-shadow {
+  animation: yarnShadow 3.2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-yarn-blink {
+  animation: yarnBlink 4.2s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+.animate-yarn-stroll {
+  animation: yarnStroll 22s linear infinite;
+  will-change: transform;
+}
+
+.bg-korean-dots {
+  background-color: #fffbfc;
+  background-image: radial-gradient(#f7d6e0 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-yarn-float,
+  .animate-yarn-shadow,
+  .animate-yarn-blink,
+  .animate-yarn-stroll {
+    animation: none !important;
+  }
+}
+
+
+/* Abstract Background Slow Organic Drift */
+@keyframes blobDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(32px, -24px, 0) scale(1.08); }
+}
+
+@keyframes blobDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-28px, 26px, 0) scale(0.94); }
+}
+
+@keyframes sparkleTwinkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.45; }
+  50% { transform: scale(1.15) rotate(12deg); opacity: 0.95; }
+}
+
+/* Cute Character Mini-Actions */
+@keyframes pawWave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-22deg); }
+  50% { transform: rotate(10deg); }
+  75% { transform: rotate(-18deg); }
+}
+
+@keyframes hookBob {
+  0%, 100% { transform: translateY(0px) rotate(-6deg); }
+  50% { transform: translateY(-5px) rotate(10deg); }
+}
+
+@keyframes zzzFloat {
+  0% { transform: translate(0, 4px) scale(0.7); opacity: 0; }
+  40% { opacity: 0.9; }
+  100% { transform: translate(8px, -14px) scale(1.1); opacity: 0; }
+}
+
+@keyframes heartPop {
+  0% { transform: translateY(0) scale(0.5); opacity: 1; }
+  100% { transform: translateY(-28px) scale(1.15); opacity: 0; }
+}
+
+.animate-blob-a { animation: blobDriftA 18s ease-in-out infinite; will-change: transform; }
+.animate-blob-b { animation: blobDriftB 22s ease-in-out infinite; will-change: transform; }
+.animate-sparkle { animation: sparkleTwinkle 4.5s ease-in-out infinite; }
+.animate-paw-wave {
+  animation: pawWave 0.9s ease-in-out infinite;
+  transform-origin: center bottom;
+  transform-box: fill-box;
+}
+.animate-hook-bob {
+  animation: hookBob 1.1s ease-in-out infinite;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.animate-zzz { animation: zzzFloat 2.4s ease-out infinite; }
+.animate-heart-pop { animation: heartPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blob-a,
+  .animate-blob-b,
+  .animate-sparkle,
+  .animate-paw-wave,
+  .animate-hook-bob,
+  .animate-zzz {
+    animation: none !important;
   }
 }
