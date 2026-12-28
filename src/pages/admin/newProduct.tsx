@@ -1,467 +1,386 @@
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Form } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { FileUpload } from '@/customComponent/fileupload'
-import { CustomInput } from '@/customComponent/input'
-import { MultiLevelSelect } from '@/customComponent/MultilevelSelect'
-import { CustomRadioButton } from '@/customComponent/radiobutton'
-import { CustomSelect } from '@/customComponent/select'
-import { CustomTextarea } from '@/customComponent/textarea'
-import { buildTree } from '@/helper/commonFunction'
-import { useGetAttributesQuery, useGetAttributeValueByIdQuery, useLazyGetAttributeValueByIdQuery } from '@/redux/services/attributeApi'
-import { useCreateBrandMutation, useGetBrandsQuery } from '@/redux/services/brandApi'
-import { useCreateCategoryMutation, useGetCategoriesQuery } from '@/redux/services/categoryApi'
-import { useCreateProductMutation } from '@/redux/services/productApi'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { Star, Trash2, UploadCloud, X } from 'lucide-react'
-import { useState } from 'react'
-import { useForm, useFieldArray, useWatch } from 'react-hook-form'
-import * as z from "zod"
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Loader2,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 
-const currencyOptions = [
-    { value: "INR", label: "Indian Rupee" },
-    { value: "USD", label: "US Dollar" },
-    { value: "EUR", label: "Euro" },
-]
-const statusOptions = [
-    { value: "draft", label: "Draft" },
-    { value: "published", label: "Published" },
-    { value: "archived", label: "Archived" },
-    { value: "active", label: "Active" },
-    { value: "inactive", label: "Inactive" },
-]
+import { Form } from "@/components/ui/form";
+import { buildTree } from "@/helper/commonFunction";
+import { useGetBrandsQuery } from "@/redux/services/brandApi";
+import { useGetCategoriesQuery } from "@/redux/services/categoryApi";
+import { useCreateProductMutation } from "@/redux/services/productApi";
+import {
+  buildProductFormData,
+  DEFAULT_NEW_PRODUCT_VALUES,
+  newProductFormSchema,
+  PRODUCT_STEPS,
+  type NewProductFormInput,
+  type NewProductFormOutput,
+} from "@/components/admin/schema/productFormSchema";
+import ProductBasicStep from "@/components/admin/products/ProductBasicStep";
+import VariantItemCard from "@/components/admin/products/VariantItemCard";
+import ProductSummarySidebar from "@/components/admin/products/ProductSummarySidebar";
 
-const codAvailableOptions = [
-    { value: "true", label: "True" },
-    { value: "false", label: "False" },
-]
-
-const returnnableOptions = [
-    { value: "true", label: "True" },
-    { value: "false", label: "False" },
-]
-
-const attributeSchema = z.object({
-    type: z.string().min(1, "Attribute type required"), // size,color
-    value_id: z.string().uuid("Select value") // UUID from backend
-})
-
-const variantSchema = z.object({
-    sku: z.string().min(1, "SKU is required"),
-    price: z.string().min(1, "Price is required"),
-    stock: z.string().min(1, "Stock is required"),
-    discount_percent: z.string().optional(),
-    is_default: z.string().optional(),
-    // attribute_value_ids: z.array(z.string()).optional(),
-    images: z.array(z.instanceof(File)).optional(),
-    attributes: z.array(attributeSchema).min(1, "Add at least one attribute"),
-})
-const newProductFormSchema = z.object({
-    productname: z.string().min(3, "Product name must be at least 3 characters long"),
-    brand_id: z.string().min(1, "Brand name is required"),
-    category_id: z.string().min(1, "Category is required"),
-    currency: z.string().default("INR"),
-    status: z.string().default("draft"),
-    is_returnable: z.string().default("true"),
-    is_cod_available: z.string().default("true"),
-    description: z.string().optional(),
-    short_description: z.string().optional(),
-    // Array of variants
-    variants: z.array(variantSchema).min(1, "At least one variant is required")
-})
-
-const Steps = [
-    { id: "1", name: "Basic Details", formFieldname: ["productname", "brand_id", "category_id", "currency", "status"] as const },
-    { id: "2", name: "Variants Details", formFieldname: ["variants"] as const },
-]
+function extractApiError(err: unknown): string {
+  if (typeof err === "object" && err !== null && "data" in err) {
+    const data = (err as { data?: { message?: string; error?: string } }).data;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+  }
+  return "Failed to create product. Please verify all required fields and try again.";
+}
 
 const NewProduct = () => {
-    const [currentStep, setCurrentStep] = useState(1)
-    type NewProductFormInput = z.input<typeof newProductFormSchema>
-    type NewProductFormOutput = z.output<typeof newProductFormSchema>
-    const [createProduct, { isLoading }] = useCreateProductMutation()
-    const [createBrand, { isLoading: isBrandCreating }] = useCreateBrandMutation()
-    const [createCategory, { isLoading: isCategoryCreating }] = useCreateCategoryMutation()
-    const { data: categories, isLoading: isCategoryLoading } = useGetCategoriesQuery()
-    const { data: brands, isLoading: isBrandLoading } = useGetBrandsQuery()
+  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [successToast, setSuccessToast] = useState<string | null>(null);
 
-    const brandOptions = brands?.data?.map((brand: any) => ({ value: brand?.ID, label: brand?.Name })) || []
+  const [createProduct, { isLoading: isCreating }] = useCreateProductMutation();
+  const { data: categories } = useGetCategoriesQuery();
+  const { data: brands, isLoading: isBrandLoading } = useGetBrandsQuery();
 
-    const categoryTree = buildTree(categories?.data)
+  const brandOptions = useMemo(
+    () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      brands?.data?.map((brand: any) => ({
+        value: brand?.ID,
+        label: brand?.Name,
+      })) || [],
+    [brands?.data]
+  );
 
-    const form = useForm<NewProductFormInput>({
-        resolver: zodResolver(newProductFormSchema),
-        mode: "onTouched",
-        defaultValues: {
-            productname: "",
-            brand_id: "",
-            category_id: "",
-            currency: "INR",
-            status: "draft",
-            variants: [
-                {
-                    sku: "",
-                    price: "",
-                    stock: "",
-                    images: [],
-                    attributes: [{ type: "", value_id: "" }]
+  const categoryTree = useMemo(
+    () => buildTree(categories?.data),
+    [categories?.data]
+  );
 
-                }
-            ]
-        },
-    })
+  const form = useForm<NewProductFormInput>({
+    resolver: zodResolver(newProductFormSchema),
+    mode: "onTouched",
+    defaultValues: DEFAULT_NEW_PRODUCT_VALUES,
+  });
 
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "variants",
+  });
 
-    const { fields, append, remove } = useFieldArray({
-        control: form.control,
-        name: 'variants'
-    })
+  const selectedBrandId = useWatch({ control: form.control, name: "brand_id" });
+  const selectedCurrency =
+    useWatch({ control: form.control, name: "currency" }) || "INR";
 
-    const buildProductFormData = (
-        values: z.infer<typeof newProductFormSchema>
-    ) => {
+  const selectedBrandName = useMemo(
+    () =>
+      brandOptions.find((b: { value: string }) => b.value === selectedBrandId)
+        ?.label,
+    [brandOptions, selectedBrandId]
+  );
 
-        const formData = new FormData()
+  useEffect(() => {
+    if (!successToast) return;
+    const t = setTimeout(() => setSuccessToast(null), 3200);
+    return () => clearTimeout(t);
+  }, [successToast]);
 
-        // ---------------- PRODUCT ----------------
-        formData.append("name", values.productname)
-        formData.append("brand_id", values.brand_id)
-        formData.append("category_id", values.category_id)
-        formData.append("currency", values.currency)
-        formData.append("status", values.status)
+  const handleSetDefaultVariant = (targetIndex: number) => {
+    const current = form.getValues("variants") || [];
+    current.forEach((_, idx) => {
+      form.setValue(
+        `variants.${idx}.is_default`,
+        idx === targetIndex ? "true" : "false",
+        { shouldDirty: true }
+      );
+    });
+  };
 
-        if (values.description)
-            formData.append("description", values.description)
+  const handleDuplicateVariant = (sourceIndex: number) => {
+    const source = form.getValues(`variants.${sourceIndex}`);
+    if (!source) return;
+    append({
+      sku: "",
+      price: source.price,
+      stock: source.stock,
+      discount_percent: source.discount_percent || "0",
+      is_default: "false",
+      images: [],
+      attributes: source.attributes.map((a) => ({ ...a })),
+    });
+  };
 
-        if (values.short_description)
-            formData.append("short_description", values.short_description)
-
-        if (values.is_returnable)
-            formData.append("is_returnable", values.is_returnable)
-
-        if (values.is_cod_available)
-            formData.append("is_cod_available", values.is_cod_available)
-
-        // ---------------- VARIANTS JSON ----------------
-        const variantPayload = values.variants.map((v, index) => ({
-            sku: v.sku,
-            price: Number(v.price),
-            stock: Number(v.stock),
-            discount_percent: Number(v.discount_percent || 0),
-            is_default: v.is_default || false,
-
-            // IMPORTANT: send only attribute_value_ids
-            attribute_value_ids: v.attributes.map(a => a.value_id)
-        }))
-
-        formData.append("variants", JSON.stringify(variantPayload))
-
-        // ---------------- VARIANT IMAGES ----------------
-        values.variants.forEach((variant, vIndex) => {
-            if (variant.images?.length) {
-                variant.images.forEach((file: File) => {
-                    formData.append(`variant_images_${vIndex}`, file)
-                })
-            }
-        })
-
-        return formData
+  const handleNext = async () => {
+    setApiError(null);
+    const stepFields = PRODUCT_STEPS[currentStep - 1].fields;
+    const isValid = await form.trigger(stepFields);
+    if (!isValid) return;
+    if (currentStep < PRODUCT_STEPS.length) {
+      setCurrentStep((prev) => prev + 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
+  };
 
-
-    const onNewProductFormSubmit = async (
-        values: z.input<typeof newProductFormSchema>
-    ) => {
-        console.log("FORM VALUES:", values)
-
-        const parsedValues: NewProductFormOutput =
-            newProductFormSchema.parse(values)
-
-        const formData = buildProductFormData(parsedValues)
-        await createProduct(formData)
+  const handlePrevious = () => {
+    setApiError(null);
+    if (currentStep > 1) {
+      setCurrentStep((prev) => prev - 1);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
+  };
 
-    // Navigation handlers
-    const handleNext = async () => {
-        const formfields = Steps[currentStep - 1].formFieldname
-        const isValid = await form.trigger(formfields)
-        if (!isValid) return
+  const handleResetForm = () => {
+    form.reset(DEFAULT_NEW_PRODUCT_VALUES);
+    setCurrentStep(1);
+    setApiError(null);
+  };
 
-        if (currentStep < Steps.length) setCurrentStep((prev) => prev + 1)
+  const onSubmit = async (values: NewProductFormInput) => {
+    setApiError(null);
+    try {
+      const parsed: NewProductFormOutput = newProductFormSchema.parse(values);
+      const formData = buildProductFormData(parsed);
+      await createProduct(formData).unwrap();
+
+      setSuccessToast(`"${parsed.productname}" created successfully ♡`);
+      form.reset(DEFAULT_NEW_PRODUCT_VALUES);
+      setCurrentStep(1);
+    } catch (err) {
+      setApiError(extractApiError(err));
     }
+  };
 
-    const handlePrevious = () => {
-        if (currentStep > 1) setCurrentStep((prev) => prev - 1)
-    }
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-b from-[#F7D9E4] via-[#F4CEDC] to-[#F0C2D3] text-[#3E2329] font-['Quicksand',sans-serif] selection:bg-[#E79BB4] selection:text-[#3E2329]">
+      {/* Success Toast */}
+      {successToast && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-[#E5AEC0] bg-[#46242E] px-4 py-2.5 text-xs font-bold text-[#FFF5F8] shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-200"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[#FF9EB8] shrink-0" />
+          <span>{successToast}</span>
+        </div>
+      )}
 
-    return (
-        <div className='w-full h-full flex flex-col p-4 '>
-            <h3 className='text-2xl font-bold pb-4'>Create New Product</h3>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Create a product</CardTitle>
-                    <CardDescription>Step {currentStep} of {Steps?.length}</CardDescription>
-
-                    {/* Stepper Indicator */}
-                    <div className="flex justify-around mt-4 relative">
-                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-slate-200 -z-10"></div>
-                        <div
-                            className="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-primary transition-all duration-300 -z-10"
-                            style={{ width: `${((currentStep - 1) / (Steps.length - 1)) * 100}%` }}
-                        ></div>
-
-                        {Steps?.map((step: any) => (
-                            <div
-                                key={step?.id}
-                                className={`flex items-center justify-center w-8 h-8 rounded-full border-2 transition-colors ${currentStep >= step.id
-                                    ? "bg-[#2d72e8] border-primary text-primary-foreground"
-                                    : "bg-background border-slate-300 text-slate-500"
-                                    }`}
-                            >
-                                {step?.id}
-                            </div>
-                        ))}
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4 pt-6">
-                    <Form {...form}>
-                        <form
-                            id="product-form"
-                            className="flex flex-col w-full gap-4"
-                            onSubmit={form.handleSubmit(onNewProductFormSubmit)}
-                        >
-                            {currentStep === 1 && (
-                                <>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-                                        <CustomInput control={form.control} name="productname" label="Product Name" />
-                                        <CustomSelect control={form.control} name="brand_id" label="Brands" options={brandOptions} isLoading={isBrandLoading} />
-                                        {/* <CustomSelect control={form.control} name="category_id" label="Category" options={categoryOptions} isLoading={isCategoryLoading} /> */}
-                                        <MultiLevelSelect tree={categoryTree} label='Category' onChange={(val) => form.setValue("category_id", val)} title="Select Category" />
-                                    </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
-                                        <CustomInput control={form.control} name="description" label="Description" />
-                                        <CustomSelect control={form.control} name="currency" label="Currency" options={currencyOptions} />
-                                        <CustomSelect control={form.control} name="status" label="Status" options={statusOptions} />
-                                    </div>
-                                    <CustomTextarea
-                                        control={form.control}
-                                        name="short_description"
-                                        label="Short Description"
-                                        height='60px'
-                                    />
-                                    <CustomTextarea
-                                        control={form.control}
-                                        name="description"
-                                        label="Description"
-                                    />
-                                </>
-                            )}
-
-                            {currentStep === 2 && (
-                                <>
-                                    {
-                                        fields.map((field, index) => (
-                                            <VariantItem
-                                                key={field?.id}
-                                                control={form.control}
-                                                index={index}
-                                                remove={remove}
-                                                setValue={form.setValue}
-                                            />
-                                        ))}
-
-                                    < Button
-                                        variant={'outline'}
-                                        type="button"
-                                        onClick={() => append({
-                                            sku: '',
-                                            price: '',
-                                            stock: '',
-                                            attributes: [{ type: '', value_id: '' }],
-                                            images: []
-                                        })}
-                                    >
-                                        + Add More Variant
-                                    </Button>
-                                </>
-                            )
-                            }
-
-                        </form>
-                    </Form>
-                </CardContent>
-                <CardFooter className="flex justify-between">
-                    <Button
-                        variant="outline"
-                        onClick={handlePrevious}
-                        disabled={currentStep === 1}
-                        type="button"
-                    >
-                        Previous
-                    </Button>
-
-                    {currentStep < Steps.length ? (
-                        <Button type="button" onClick={(e) => {
-                            e.preventDefault()
-                            handleNext()
-                        }}>Next</Button>
-                    ) : (
-                        <Button
-                            form="product-form"
-                            className="cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed w-fit"
-                            // disabled={!form.formState.isValid || isLoading}
-                            type="submit">
-                            {isLoading ? "Creating..." : "Create Product"}
-                        </Button>
-                    )}
-                </CardFooter>
-            </Card >
-
-            <div className='flex justify-end my-2'>
-
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-5 py-3 sm:py-4 space-y-3">
+        {/* ==================== COMPACT EXECUTIVE HEADER ==================== */}
+        <header className="rounded-2xl border border-[#E6B2C3] bg-[#FFF6F9]/95 backdrop-blur-md px-3.5 py-3 sm:px-5 sm:py-3.5 shadow-[0_8px_24px_rgba(166,64,98,0.12)]">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Link
+                to="/admin/dashboard"
+                aria-label="Back to Admin Dashboard"
+                className="size-8 sm:size-9 rounded-full bg-[#FAE8EF] hover:bg-[#F3CAD8] border border-[#E2ADC0] flex items-center justify-center text-[#5C3640] shrink-0 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-2xl font-serif font-semibold text-[#3E2329] truncate leading-tight">
+                  Create New Product
+                </h1>
+                <p className="text-[11px] sm:text-xs font-medium text-[#754E59]">
+                  Step {currentStep} of {PRODUCT_STEPS.length} ·{" "}
+                  {PRODUCT_STEPS[currentStep - 1].subtitle}
+                </p>
+              </div>
             </div>
 
-        </div >
-    )
+            <button
+              type="button"
+              onClick={handleResetForm}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#FAE8EF] border border-[#E2ADC0] text-[11px] sm:text-xs font-bold text-[#6E4450] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#B54368]" />
+              Reset Draft
+            </button>
+          </div>
 
-}
+          {/* Interactive 2-Step Progress Switcher */}
+          <div className="grid grid-cols-2 gap-2 pt-3 mt-3 border-t border-[#EBC1CF]/80">
+            {PRODUCT_STEPS.map((step) => {
+              const isCurrent = currentStep === step.id;
+              const isCompleted = currentStep > step.id;
 
-const VariantItem = ({ control, index, remove, setValue }) => {
-    const { fields, append, remove: removeAttr } = useFieldArray({
-        control,
-        name: `variants.${index}.attributes`
-    })
-
-    const images = useWatch({
-  control,
-  name: `variants.${index}.images`
-})
-const [attributeValueoptions,setAttributeValueOptions] = useState<
-Record<string, any[]>
->({}) 
-
-    const { data: attributes } = useGetAttributesQuery()
-    const attributeOptions = attributes?.data?.map((attribute: any) => ({ value: attribute?.ID, label: attribute?.Name })) || []
-    const [triggerGetAttributeValues, { data: attributeValues, isLoading }] = useLazyGetAttributeValueByIdQuery()
-    // const attributeValueoptions = attributeValues?.data?.map((attributeValue: any) => ({ value: attributeValue?.id, label: attributeValue?.value })) || []
-
-    const triggerAttributeApi = (attributeId:string,i:number)=>{
-          triggerGetAttributeValues(attributeId).then(res=>{
-        const options = res.data?.data?.map((v:any)=>({
-            value:v.id,
-            label:v.value
-        })) || []
-
-        const key = `${index}-${i}`
-
-        setAttributeValueOptions(prev => ({
-            ...prev,
-            [key]: options
-        }))
-    })
-    }
-
-    return (
-        <Card className="border-2 border-dashed">
-            <CardHeader className="flex flex-row justify-between items-center">
-                <CardTitle className="text-sm font-bold">
-                    Variant {index + 1}
-                </CardTitle>
-
-                <Button
-                    className='cursor-pointer'
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => remove(index)}
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => {
+                    if (step.id < currentStep) setCurrentStep(step.id);
+                    else if (step.id > currentStep) handleNext();
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
+                    isCurrent
+                      ? "bg-[#46242E] border-[#46242E] text-[#FFF5F8] shadow-xs"
+                      : isCompleted
+                      ? "bg-emerald-50/90 border-emerald-300 text-emerald-900"
+                      : "bg-[#FAE8EF]/70 border-[#EBC1CF] text-[#6E4450] hover:bg-[#F5D3DF]"
+                  }`}
                 >
-                    <Trash2 className="h-4 w-4 shadow-md cursor-pointer" />
-                </Button>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-
-                {/* price stock sku */}
-                <div className="grid grid-cols-3 gap-4 items-start">
-                    <CustomInput
-                        control={control}
-                        name={`variants.${index}.price`}
-                        label="Price"
-                    />
-
-                    <CustomInput
-                        control={control}
-                        name={`variants.${index}.stock`}
-                        label="Stock"
-                    />
-
-                    <CustomInput
-                        control={control}
-                        name={`variants.${index}.sku`}
-                        label="SKU"
-                    />
-                </div>
-                <div>
-                    {fields.map((attr, i) => {
-                        const key = `${index}-${i}`
-                       return (
-                        <div key={attr.id} className="relative grid grid-cols-3 gap-3">
-                            <CustomSelect
-                                control={control}
-                                name={`variants.${index}.attributes.${i}.type`}
-                                label="Type"
-                                options={attributeOptions}
-                                onSelectValueChange={(attributeId) => {
-                                    triggerAttributeApi(attributeId,i)
-                                }}
-                            />
-
-                            <CustomSelect
-                                control={control}
-                                name={`variants.${index}.attributes.${i}.value_id`}
-                                label="Value ID"
-                                options={attributeValueoptions[key]}
-                            />
-
-                            <Button variant="destructive" onClick={() => removeAttr(i)} className='absolute right-0 top-0 size-6 rounded-full cursor-pointer shadow-md'>
-                                <X size={14} />
-                            </Button>
-                        </div>
-                    )}
-                    )}
-
-                    <Button
-                        variant={'outline'}
-                        type="button"
-                        onClick={() => append({ type: '', value_id: '' })}
+                  <span
+                    className={`size-6 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                      isCurrent
+                        ? "bg-[#C8557A] text-white"
+                        : isCompleted
+                        ? "bg-emerald-600 text-white"
+                        : "bg-white text-[#9E385A] border border-[#E5B2C3]"
+                    }`}
+                  >
+                    {isCompleted ? <Check className="w-3.5 h-3.5" /> : step.id}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate leading-tight">
+                      {step.name}
+                    </p>
+                    <p
+                      className={`hidden sm:block text-[10px] truncate ${
+                        isCurrent ? "text-[#FFE6EE]/80" : "text-[#754E59]"
+                      }`}
                     >
-                        + Add More Attribute
-                    </Button>
+                      {step.subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </header>
+
+        {/* ==================== MAIN FORM + LIVE PREVIEW GRID ==================== */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          {/* LEFT: Main Form Container */}
+          <main className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-[#E6B2C3] bg-[#FFF6F9]/95 backdrop-blur-md shadow-[0_10px_28px_rgba(166,64,98,0.11)] overflow-hidden">
+            <div className="p-3.5 sm:p-5">
+              {apiError && (
+                <div
+                  role="alert"
+                  className="mb-4 flex items-center gap-2.5 rounded-xl border border-[#DC819E] bg-[#FCE2EB] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[#962247]"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[#B8305B]" />
+                  <span>{apiError}</span>
                 </div>
+              )}
 
-                {/* IMAGES */}
-                <div>
-                    <label className="text-sm font-bold">Variant Images</label>
-
-                    <FileUpload
-                    inputId={`variant-upload-${index}`}
-                        multiple
-                        accept="image/*"
-                        selectedFiles={images}
-                        onChange={(files) => {
-                            setValue(`variants.${index}.images`, files, { shouldDirty: true })
-                            console.log("files",files)
-                        }}
+              <Form {...form}>
+                <form
+                  id="product-form"
+                  onSubmit={form.handleSubmit(onSubmit)}
+                  noValidate
+                  className="space-y-4 [&_label]:text-[11px] [&_label]:font-bold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-[#6E4450] [&_input]:h-10 [&_input]:rounded-xl [&_input]:border-[#E2ADC0] [&_input]:bg-white [&_input]:text-sm [&_input]:text-[#3E2329] [&_input]:placeholder:text-[#A47D88] [&_input]:focus-visible:border-[#C8557A] [&_input]:focus-visible:ring-[#C8557A]/30 [&_textarea]:rounded-xl [&_textarea]:border-[#E2ADC0] [&_textarea]:bg-white [&_textarea]:text-sm [&_textarea]:text-[#3E2329] [&_textarea]:focus-visible:border-[#C8557A] [&_textarea]:focus-visible:ring-[#C8557A]/30 [&_[role=combobox]]:h-10 [&_[role=combobox]]:rounded-xl [&_[role=combobox]]:border-[#E2ADC0] [&_[role=combobox]]:bg-white [&_[role=combobox]]:text-sm [&_[role=combobox]]:text-[#3E2329]"
+                >
+                  {currentStep === 1 && (
+                    <ProductBasicStep
+                      control={form.control}
+                      errors={form.formState.errors}
+                      setValue={form.setValue}
+                      brandOptions={brandOptions}
+                      isBrandLoading={isBrandLoading}
+                      categoryTree={categoryTree}
                     />
-                </div>
+                  )}
 
-            </CardContent>
-        </Card>
+                  {currentStep === 2 && (
+                    <div className="space-y-3.5">
+                      {fields.map((field, index) => (
+                        <VariantItemCard
+                          key={field.id}
+                          control={form.control}
+                          index={index}
+                          canRemove={fields.length > 1}
+                          currency={selectedCurrency}
+                          setValue={form.setValue}
+                          onRemove={remove}
+                          onDuplicate={handleDuplicateVariant}
+                          onSetDefault={handleSetDefaultVariant}
+                        />
+                      ))}
 
-    )
-}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          append({
+                            sku: "",
+                            price: "",
+                            stock: "",
+                            discount_percent: "0",
+                            is_default: "false",
+                            images: [],
+                            attributes: [{ type: "", value_id: "" }],
+                          })
+                        }
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-[#DF9FB5] bg-[#FAE8EF]/55 hover:bg-[#F5D3DF]/80 hover:border-[#C8557A] text-xs sm:text-sm font-bold text-[#9E385A] transition-all cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Add Another Variant (Size / Color)
+                      </button>
+                    </div>
+                  )}
+                </form>
+              </Form>
+            </div>
 
-export default NewProduct
+            {/* Sticky-Feel Card Footer Controls */}
+            <footer className="flex items-center justify-between gap-3 px-3.5 py-3 sm:px-5 sm:py-3.5 border-t border-[#EBC1CF] bg-[#FAE8EF]/65">
+              <button
+                type="button"
+                onClick={handlePrevious}
+                disabled={currentStep === 1 || isCreating}
+                className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-full bg-white hover:bg-[#F8DCE6] border border-[#E2ADC0] disabled:opacity-45 text-xs sm:text-sm font-bold text-[#4A2B33] transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Previous
+              </button>
+
+              {currentStep < PRODUCT_STEPS.length ? (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] via-[#BF4A70] to-[#A63A5D] hover:from-[#BF4B70] hover:to-[#922F50] text-white text-xs sm:text-sm font-bold shadow-[0_8px_20px_rgba(182,66,104,0.35)] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  Continue to Variants
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  form="product-form"
+                  type="submit"
+                  disabled={isCreating}
+                  className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] via-[#BF4A70] to-[#A63A5D] hover:from-[#BF4B70] hover:to-[#922F50] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-[0_8px_20px_rgba(182,66,104,0.38)] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  {isCreating ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Creating Product...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      Create Product
+                    </>
+                  )}
+                </button>
+              )}
+            </footer>
+          </main>
+
+          {/* RIGHT: Sticky Live Preview & Publish Readiness */}
+          <div className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-4">
+            <ProductSummarySidebar
+              control={form.control}
+              brandName={selectedBrandName}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default NewProduct;
