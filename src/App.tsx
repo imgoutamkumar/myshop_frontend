@@ -18,7 +18,7 @@ import Wishlist from './pages/shop/Wishlist'
 import Home from './pages/shop/home'
 import React from 'react'
 import NotFound from './pages/shop/NotFound'
-import NewProduct from './pages/admin/newProduct'
+import NewProduct from './pages/admin/NewProduct'
 import Cart from './pages/shop/Cart'
 
 
