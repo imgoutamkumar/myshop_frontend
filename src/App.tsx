@@ -4,7 +4,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import ShopLayout from './components/shop/layout'
 import Login from './pages/auth/login'
 import AuthLayout from './components/auth/layout'
-import Home from './pages/shop/home'
 import Register from './pages/auth/register'
 import Profile from './pages/auth/profile'
 import Products from './pages/admin/products'
@@ -17,7 +16,8 @@ import AdminDashboard from './pages/admin/AdminDashboard'
 import Checkout from './pages/shop/Checkout'
 import UserProfile from './pages/shop/UserProfile'
 import Wishlist from './pages/shop/Wishlist'
-import Cart from './pages/shop/cart'
+import Cart from './pages/shop/Cart'
+import Home from './pages/shop/home'
 
 function App() {
 
@@ -33,7 +33,7 @@ function App() {
       // test link stay_primary_portrait
       {/* <Route path='/products' element={<AllProducts />} /> */}
       {/* <Route path="/shop/product/:productId" element={<ProductDetails />} /> */}
-       <Route path="/shop/home" element={<Home />} />
+       {/* <Route path="/shop/home" element={<Home />} /> */}
       // test link end
 
       <Route path='/auth' element={<AuthLayout />} >
@@ -45,7 +45,7 @@ function App() {
          <Route path='/shop' element={<ShopLayout />} >
           <Route path='profile/:id' element={<Profile />} />
            <Route path='profile' element={<UserProfile />} />
-          {/* <Route path="home" element={<Home />} /> */}
+          <Route path="home" element={<Home />} />
           <Route path="wishlist" element={<Wishlist />} />
           <Route path='cart' element={<Cart />} />
           <Route path='products' element={<AllProducts />} />

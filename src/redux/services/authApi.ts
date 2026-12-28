@@ -1,105 +1,178 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-// import { setToken } from '@/redux/authSlice'
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
+import {
+  createApi,
+  fetchBaseQuery,
+  type BaseQueryFn,
+  type FetchArgs,
+  type FetchBaseQueryError,
+  type FetchBaseQueryMeta,
+} from '@reduxjs/toolkit/query/react'
+import {
+  logout as logoutAction,
+  setCredentials,
+  setUser,
+  type AuthState,
+  type User,
+} from '@/redux/slices/authSlice'
 
-type ApiResponse<T = any> = {
-    data: T
-    status: string
-    message: string
+const API_BASE_URL = 'https://golang-fashion-backend.onrender.com'
+
+export type ApiResponse<T = unknown> = {
+  status: string
+  message: string
+  data: T
 }
 
-type AuthResponse = ApiResponse<null> & {
-    token: string
+export type UserProfileData = User
+
+export type LoginRequest = {
+  email: string
+  password: string
 }
 
-type LoginResponse = {
-    status: string
-    token: string
-    message: string
-    data: {
-        role: string
-        id: string
-        email: string
-    } | null
+export type LoginData = {
+  token: string
+  user: User
 }
 
-type UserProfileData = {
-    id: string;
-    email: string;
-    full_name: string;
-    username: string;
-    role: string;
-    phone: string;
-    avatar: string;
-    created_at: string;
-  
-    // add any other fields like phone, avatar URL, etc.
-   // add any other fields like phone, avatar URL, etc.
+export type LoginResponse = ApiResponse<LoginData>
+
+export type RegisterRequest = {
+  username: string
+  full_name: string // Change to `fullname` only if your Go struct expects `json:"fullname"`
+  email: string
+  password: string
+  gender?: string
+}
+
+function unwrapUser(
+  response: UserProfileData | ApiResponse<UserProfileData>
+): UserProfileData {
+  if ('data' in response && response.data && typeof response.data === 'object') {
+    return response.data
+  }
+  return response as UserProfileData
+}
+
+const rawBaseQuery = fetchBaseQuery({
+  baseUrl: API_BASE_URL,
+  prepareHeaders: (headers, { getState }) => {
+    const token = (getState() as { auth: AuthState }).auth.token
+
+    if (token) {
+      headers.set('authorization', `Bearer ${token}`)
+    }
+
+    headers.set('accept', 'application/json')
+    return headers
+  },
+})
+
+const AUTH_PUBLIC_ROUTES = ['/users/login', '/users/register']
+
+const baseQueryWithAuth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError,
+  object,
+  FetchBaseQueryMeta
+> = async (args, api, extraOptions) => {
+  const result = await rawBaseQuery(args, api, extraOptions)
+
+  if (result.error?.status === 401) {
+    const url = typeof args === 'string' ? args : args.url
+    const isPublicAuthRoute = AUTH_PUBLIC_ROUTES.some((route) =>
+      url.startsWith(route)
+    )
+
+    if (!isPublicAuthRoute) {
+      api.dispatch(logoutAction())
+      api.dispatch(authApi.util.resetApiState())
+    }
+  }
+
+  return result
 }
 
 export const authApi = createApi({
-    reducerPath: 'authApi',
-    tagTypes: ['User'],
-    baseQuery: fetchBaseQuery({
-        baseUrl: 'https://golang-fashion-backend.onrender.com',
-        prepareHeaders: (headers, { getState }) => {
-            const token = (getState() as any).auth.token
-
-            if (token) {
-                headers.set('authorization', `Bearer ${token}`)
-            }
-
-            return headers
-        },
+  reducerPath: 'authApi',
+  tagTypes: ['User'],
+  baseQuery: baseQueryWithAuth,
+  endpoints: (builder) => ({
+    register: builder.mutation<ApiResponse<User | null>, RegisterRequest>({
+      query: (credentials) => ({
+        url: '/users/register',
+        method: 'POST',
+        body: credentials,
+      }),
     }),
-    endpoints: (builder) => ({
-        register: builder.mutation<ApiResponse, { username: string; fullname: string, email: string; password: string }>({
-            query: (credentials) => ({
-                url: '/users/register',
-                method: 'POST',
-                body: credentials,
-            }),
-        }),
-        login: builder.mutation<LoginResponse, { email: string; password: string }>({
-            query: (credentials) => ({
-                url: '/users/login',
-                method: 'POST',
-                body: credentials,
-            }),
-            // async onQueryStarted(_, { dispatch, queryFulfilled }) {
-            //     try {
-            //         const { data } = await queryFulfilled
-            //         console.log('Login data', data);
-            //         dispatch(setToken(data.token))
-            //     } catch (error) {
-            //         console.error('Login failed:', error);
-            //     }
-            // },
-        }),
-        logout: builder.mutation<void, void>({
-            query: () => ({
-                url: '/logout',
-                method: 'POST',
-            }),
-            invalidatesTags: ['User'],
-        }),
-        getUser: builder.query<ApiResponse, string>({
-            query: (id) => `/users/${id}`,
-            providesTags: ['User'],
-        }),
-        getUserProfile: builder.query<ApiResponse<UserProfileData>, void>({
-            // Since we don't pass arguments, the query is just the endpoint string
-            query: () => `/users/userprofile`,
-            providesTags: ['User'],
-        }),
+
+    login: builder.mutation<LoginResponse, LoginRequest>({
+      query: (credentials) => ({
+        url: '/users/login',
+        method: 'POST',
+        body: credentials,
+      }),
+      invalidatesTags: ['User'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data: response } = await queryFulfilled
+          const { token, user } = response.data
+
+          dispatch(
+            setCredentials({
+              token,
+              user,
+            })
+          )
+        } catch {
+          // Handled by component error state
+        }
+      },
     }),
+
+    logout: builder.mutation<void, void>({
+      query: () => ({
+        url: '/logout',
+        method: 'POST',
+      }),
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled
+        } finally {
+          dispatch(logoutAction())
+          dispatch(authApi.util.resetApiState())
+        }
+      },
+    }),
+
+    getUser: builder.query<UserProfileData, string>({
+      query: (id) => `/users/${id}`,
+      transformResponse: unwrapUser,
+      providesTags: (_result, _error, id) => [{ type: 'User', id }, 'User'],
+    }),
+
+    getUserProfile: builder.query<UserProfileData, void>({
+      query: () => '/users/userprofile',
+      transformResponse: unwrapUser,
+      providesTags: ['User'],
+      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled
+          dispatch(setUser(data))
+        } catch {
+          // Handled by component error state
+        }
+      },
+    }),
+  }),
 })
 
 export const {
-    useRegisterMutation,
-    useLoginMutation,
-    useLogoutMutation,
-    useGetUserQuery,
-    useLazyGetUserQuery,
-    useGetUserProfileQuery,
+  useRegisterMutation,
+  useLoginMutation,
+  useLogoutMutation,
+  useGetUserQuery,
+  useLazyGetUserQuery,
+  useGetUserProfileQuery,
+  useLazyGetUserProfileQuery,
 } = authApi
