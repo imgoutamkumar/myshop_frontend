@@ -1,37 +1,89 @@
-import { Button } from "@/components/ui/button";
-import { useRegisterMutation } from "@/redux/services/authApi";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { CustomInput } from "@/customComponent/input";
-import { Form } from "@/components/ui/form";
-import { CustomSelect } from "@/customComponent/select";
-import { Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  AtSign,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  User,
+} from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { useRegisterMutation } from "@/redux/services/authApi";
 
 const genderOptions = [
-  { value: "male", label: "Male" },
   { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
   { value: "others", label: "Others" },
-];
+] as const;
 
-const registerFormSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters"),
-  fullname: z.string().min(1, "Full name is required"),
-  gender: z.string().min(1, "Please select a gender"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  confirmPassword: z.string().min(1, { message: "Confirm Password is required" }),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords do not match",
-  path: ["confirmPassword"],
-});
+const registerFormSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .min(3, "At least 3 characters")
+      .regex(/^[a-zA-Z0-9._-]+$/, "Letters, numbers, . _ - only"),
+    fullname: z.string().trim().min(2, "Full name is required"),
+    gender: z.string().min(1, "Please select a gender"),
+    email: z.string().trim().email("Enter a valid email address"),
+    password: z.string().min(6, "At least 6 characters"),
+    confirmPassword: z.string().min(1, "Please confirm your password"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
 
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
+function getErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "data" in error) {
+    const errData = (
+      error as { data?: { message?: string; error?: string } }
+    ).data;
+    if (errData?.message) return errData.message;
+    if (errData?.error) return errData.error;
+  }
+  return "Registration failed. Please check your details and try again.";
+}
+
+function getPasswordStrength(password: string): {
+  score: number;
+  label: string;
+  barColor: string;
+} {
+  if (!password) return { score: 0, label: "", barColor: "bg-[#F0CBD8]" };
+  let score = 0;
+  if (password.length >= 6) score += 1;
+  if (password.length >= 10) score += 1;
+  if (/[A-Z]/.test(password) && /[0-9]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+
+  if (score <= 1) return { score: 1, label: "Weak", barColor: "bg-[#D9536F]" };
+  if (score === 2) return { score: 2, label: "Fair", barColor: "bg-[#E29A45]" };
+  if (score === 3) return { score: 3, label: "Good", barColor: "bg-[#B8436A]" };
+  return { score: 4, label: "Strong", barColor: "bg-emerald-500" };
+}
+
 const Register = () => {
   const navigate = useNavigate();
-  const [register, { isLoading }] = useRegisterMutation();
+  const [registerUser, { isLoading }] = useRegisterMutation();
+
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const form = useForm<RegisterFormValues>({
     resolver: zodResolver(registerFormSchema),
@@ -46,102 +98,391 @@ const Register = () => {
     },
   });
 
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = form;
+
+  const selectedGender = watch("gender");
+  const passwordValue = watch("password");
+  const strength = getPasswordStrength(passwordValue);
+
   const onRegisterFormSubmit = async (values: RegisterFormValues) => {
+    setApiError(null);
+
     try {
-      // unwrap() helps catch RTK Query errors properly in the catch block
-      await register(values).unwrap();
+      await registerUser({
+        username: values.username,
+        full_name: values.fullname,
+        gender: values.gender,
+        email: values.email,
+        password: values.password,
+      }).unwrap();
+
       form.reset();
-      
-      // Navigate to login after successful registration
-      navigate("/auth/login");
+      navigate("/auth/login", { replace: true, state: { registered: true } });
     } catch (error) {
-      console.error("Registration failed:", error);
+      setApiError(getErrorMessage(error));
     }
   };
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center">
-      
-      {/* Background Watermark (Matches Login) */}
-      <div className="pointer-events-none absolute inset-0 z-0 opacity-[4%] mix-blend-luminosity">
-        <img 
-          src="https://i.pinimg.com/1200x/8f/8e/76/8f8e76542303859ea8cbb2b3ce5d707c.jpg" 
-          alt="background texture" 
-          className="h-full w-full object-cover object-center" 
-        />
-      </div>
+    <div className="relative w-full overflow-hidden rounded-[2.25rem] border border-[#E3ACBF] bg-[#FFF6F9]/95 shadow-[0_24px_60px_rgba(116,32,62,0.22)] ring-1 ring-white/80 backdrop-blur-xl">
+      {/* Top Berry-Rose Couture Accent Ribbon */}
+      <div
+        aria-hidden="true"
+        className="h-1.5 w-full bg-gradient-to-r from-[#7D2444] via-[#B8436A] to-[#E07A9E]"
+      />
 
-      {/* Premium Form Card */}
-      <div className="z-10 w-full max-w-md rounded-2xl border bg-white/50 p-8 shadow-xl shadow-black/5 backdrop-blur-xl transition-all duration-300 dark:border-white/10 dark:bg-black/50 dark:shadow-white/5 sm:p-10">
-        
-        <div className="mb-8 flex flex-col space-y-2 text-center">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-            Create an account
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Enter your details to get started
-          </p>
-        </div>
-
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onRegisterFormSubmit)} className="flex flex-col gap-4">
-            
-            {/* Grid for side-by-side inputs (Saves vertical space) */}
-          
-              <CustomInput control={form.control} name="username" label="Username" />
-              <CustomInput control={form.control} name="fullname" label="Full Name" />
-            
-
-            <CustomSelect 
-              control={form.control} 
-              name="gender" 
-              label="Gender" 
-              options={genderOptions} 
-            />
-            
-            <CustomInput control={form.control} name="email" label="Email" />
-            
-            <CustomInput 
-              control={form.control} 
-              name="password" 
-              label="Password" 
-              type="password" 
-            />
-            
-            <CustomInput 
-              control={form.control} 
-              name="confirmPassword" 
-              label="Confirm Password" 
-              type="password" 
-            />
-
-            <Button
-              className="mt-4 w-full font-medium transition-all hover:shadow-md active:scale-[0.98]"
-              disabled={isLoading}
-              type="submit"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating account...
-                </>
-              ) : (
-                "Create Account"
-              )}
-            </Button>
-          </form>
-        </Form>
-
-        {/* Footer Link */}
-        <p className="mt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-          Already have an account?{" "}
-          <Link 
-            to="/auth/login" 
-            className="font-semibold text-primary transition-colors hover:text-primary/80 hover:underline"
+      <div className="p-6 sm:p-9">
+        {/* Segmented Auth Mode Switcher */}
+        <div className="mb-6 grid grid-cols-2 rounded-full border border-[#E6B5C6] bg-[#F8DCE6]/85 p-1 shadow-inner">
+          <Link
+            to="/auth/login"
+            className="flex items-center justify-center rounded-full py-2 text-xs font-semibold tracking-wide text-[#754A57] transition-colors hover:text-[#3E2329]"
           >
             Sign In
           </Link>
-        </p>
+          <span className="flex items-center justify-center rounded-full bg-[#46212C] py-2 text-xs font-bold tracking-wide text-[#FFF5F8] shadow-sm">
+            Create Account
+          </span>
+        </div>
+
+        {/* Header */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#E5AEC0] bg-[#FAE1EA] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9E3558]">
+            <Sparkles className="h-3 w-3 text-[#C8557A]" />
+            Join The Atelier
+          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#3B1E26] sm:text-[2rem]">
+            Create Your Account
+          </h1>
+          <p className="mt-1.5 text-sm font-medium text-[#75505B]">
+            Save favorites and enjoy effortless boutique checkout
+          </p>
+        </div>
+
+        <form
+          onSubmit={handleSubmit(onRegisterFormSubmit)}
+          noValidate
+          className="flex flex-col gap-4"
+        >
+          {apiError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2.5 rounded-2xl border border-[#DC819E] bg-[#FCE2EB] px-3.5 py-3 text-xs font-semibold text-[#962247] shadow-xs sm:text-sm"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#B8305B]" />
+              <span>{apiError}</span>
+            </div>
+          )}
+
+          {/* Username & Full Name */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="username"
+                className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
+              >
+                Username
+              </Label>
+              <div className="group relative">
+                <AtSign
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A87586] transition-colors group-focus-within:text-[#B54368]"
+                />
+                <Input
+                  id="username"
+                  type="text"
+                  autoComplete="username"
+                  disabled={isLoading}
+                  aria-invalid={!!errors.username}
+                  placeholder="cozy_handle"
+                  className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-3.5 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
+                    errors.username
+                      ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
+                      : "border-[#E3B0C1] hover:border-[#D48EA6] focus-visible:border-[#B8436A] focus-visible:ring-[#B8436A]/25"
+                  }`}
+                  {...register("username")}
+                />
+              </div>
+              {errors.username && (
+                <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                  {errors.username.message}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="fullname"
+                className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
+              >
+                Full Name
+              </Label>
+              <div className="group relative">
+                <User
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A87586] transition-colors group-focus-within:text-[#B54368]"
+                />
+                <Input
+                  id="fullname"
+                  type="text"
+                  autoComplete="name"
+                  disabled={isLoading}
+                  aria-invalid={!!errors.fullname}
+                  placeholder="Your full name"
+                  className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-3.5 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
+                    errors.fullname
+                      ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
+                      : "border-[#E3B0C1] hover:border-[#D48EA6] focus-visible:border-[#B8436A] focus-visible:ring-[#B8436A]/25"
+                  }`}
+                  {...register("fullname")}
+                />
+              </div>
+              {errors.fullname && (
+                <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                  {errors.fullname.message}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Email */}
+          <div className="flex flex-col gap-1.5">
+            <Label
+              htmlFor="email"
+              className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
+            >
+              Email Address
+            </Label>
+            <div className="group relative">
+              <Mail
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A87586] transition-colors group-focus-within:text-[#B54368]"
+              />
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                disabled={isLoading}
+                aria-invalid={!!errors.email}
+                placeholder="you@example.com"
+                className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-4 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
+                  errors.email
+                    ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
+                    : "border-[#E3B0C1] hover:border-[#D48EA6] focus-visible:border-[#B8436A] focus-visible:ring-[#B8436A]/25"
+                }`}
+                {...register("email")}
+              />
+            </div>
+            {errors.email && (
+              <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                {errors.email.message}
+              </span>
+            )}
+          </div>
+
+          {/* Gender Tactile Pill Selector */}
+          <div className="flex flex-col gap-1.5">
+            <span className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]">
+              Gender
+            </span>
+            <input type="hidden" {...register("gender")} />
+            <div
+              role="radiogroup"
+              aria-label="Gender"
+              className="grid grid-cols-3 gap-2.5"
+            >
+              {genderOptions.map((option) => {
+                const isActive = selectedGender === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    disabled={isLoading}
+                    onClick={() =>
+                      setValue("gender", option.value, {
+                        shouldValidate: true,
+                        shouldTouch: true,
+                      })
+                    }
+                    className={`h-10 rounded-full border text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                      isActive
+                        ? "border-[#B8436A] bg-[#B8436A] text-white shadow-[0_6px_16px_rgba(184,67,106,0.35)]"
+                        : "border-[#E3B0C1] bg-white/90 text-[#6E4450] hover:border-[#C8557A] hover:bg-[#FAE1EA]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.gender && (
+              <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                {errors.gender.message}
+              </span>
+            )}
+          </div>
+
+          {/* Password & Confirm Password */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="password"
+                className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
+              >
+                Password
+              </Label>
+              <div className="group relative">
+                <Lock
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A87586] transition-colors group-focus-within:text-[#B54368]"
+                />
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  disabled={isLoading}
+                  aria-invalid={!!errors.password}
+                  placeholder="Min. 6 chars"
+                  className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-10 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
+                    errors.password
+                      ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
+                      : "border-[#E3B0C1] hover:border-[#D48EA6] focus-visible:border-[#B8436A] focus-visible:ring-[#B8436A]/25"
+                  }`}
+                  {...register("password")}
+                />
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#966876] transition-colors hover:bg-[#FAE1EA] hover:text-[#46212C] cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                  <span className="sr-only">Toggle password visibility</span>
+                </button>
+              </div>
+              {errors.password && (
+                <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                  {errors.password.message}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="confirmPassword"
+                className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
+              >
+                Confirm
+              </Label>
+              <div className="group relative">
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#A87586] transition-colors group-focus-within:text-[#B54368]"
+                />
+                <Input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  disabled={isLoading}
+                  aria-invalid={!!errors.confirmPassword}
+                  placeholder="Re-enter password"
+                  className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-10 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
+                    errors.confirmPassword
+                      ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
+                      : "border-[#E3B0C1] hover:border-[#D48EA6] focus-visible:border-[#B8436A] focus-visible:ring-[#B8436A]/25"
+                  }`}
+                  {...register("confirmPassword")}
+                />
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-[#966876] transition-colors hover:bg-[#FAE1EA] hover:text-[#46212C] cursor-pointer"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                  <span className="sr-only">
+                    Toggle confirm password visibility
+                  </span>
+                </button>
+              </div>
+              {errors.confirmPassword && (
+                <span className="ml-1 text-xs font-semibold text-[#B8305B]">
+                  {errors.confirmPassword.message}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Live Password Strength Meter */}
+          {passwordValue && (
+            <div className="space-y-1.5 px-1">
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((level) => (
+                  <span
+                    key={level}
+                    className={`h-1.5 rounded-full transition-all duration-300 ${
+                      strength.score >= level
+                        ? strength.barColor
+                        : "bg-[#F0CBD8]"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] font-semibold text-[#75505B]">
+                Password strength:{" "}
+                <span className="text-[#3B1E26]">{strength.label}</span>
+              </p>
+            </div>
+          )}
+
+          {/* Primary CTA */}
+          <Button
+            type="submit"
+            disabled={isLoading}
+            className="group mt-2 h-12 w-full rounded-full bg-gradient-to-r from-[#CF567D] via-[#B53F66] to-[#8F2A4C] text-sm font-bold tracking-wide text-white shadow-[0_12px_28px_rgba(162,48,86,0.4)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(162,48,86,0.5)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Creating your account...
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-2">
+                Create Account
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </span>
+            )}
+          </Button>
+        </form>
+
+        {/* Stitched Divider + Footer Link */}
+        <div className="mt-6 border-t border-dashed border-[#E3B0C1] pt-5 text-center">
+          <p className="text-sm font-medium text-[#75505B]">
+            Already have an account?{" "}
+            <Link
+              to="/auth/login"
+              className="font-bold text-[#A63A5F] transition-colors hover:text-[#782240] hover:underline"
+            >
+              Sign in ♡
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

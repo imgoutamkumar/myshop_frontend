@@ -3,7 +3,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
 type Product = {
     id: string
-    productname: string
+    name: string
     brandName: string
     category: string
     base_price: number

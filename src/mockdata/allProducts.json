@@ -1,15 +1,28 @@
 [
   {
     "id": "p1",
-    "name": "Roadster Men Checked Casual Shirt",
-    "short_description": "Cotton checked shirt for everyday wear",
-    "base_price": 0,
+    "name": "Roadster Checked Everyday Overshirt",
+    "short_description": "Breathable brushed-cotton checked shirt tailored for effortless layering.",
+    "description": "Woven from 100% combed cotton with a cloud-soft brushed finish, this checked shirt transitions easily from relaxed coffee runs to smart-casual evenings. Designed with a curved hem, twin chest pockets, and pearlescent buttons.",
+    "category": "Shirts",
+    "tag": "bestseller",
+    "rating": 4.6,
+    "review_count": 128,
+    "base_price": 1299,
     "currency": "INR",
     "brand": { "id": "b1", "name": "Roadster" },
+    "highlights": [
+      "100% combed breathable cotton twill",
+      "Relaxed tailored fit with curved hem",
+      "Pre-washed for zero shrinkage and extra softness",
+      "Buttoned cuffs with spare button stitched inside"
+    ],
+    "fabric_care": "Machine wash cold on gentle cycle with similar colors. Line dry in shade and warm iron if needed.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v1_red",
-        "sku": "RS001-RED",
+        "id": "v1_red_m",
+        "sku": "RS001-RED-M",
         "price": 1299,
         "discount_percent": 20,
         "original_price": 1625,
@@ -18,13 +31,28 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Red" },
         "images": [
-          { "id": "i1", "url": "https://images.unsplash.com/photo-1596755094514-f87e34085b2c", "is_primary": true },
-          { "id": "i2", "url": "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf" }
+          { "id": "i1", "url": "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i2", "url": "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v1_blue",
-        "sku": "RS001-BLU",
+        "id": "v1_red_l",
+        "sku": "RS001-RED-L",
+        "price": 1299,
+        "discount_percent": 20,
+        "original_price": 1625,
+        "final_price": 1299,
+        "stock": 12,
+        "Status": "Available",
+        "attribute_groups": { "size": "L", "color": "Red" },
+        "images": [
+          { "id": "i1_l", "url": "https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i2_l", "url": "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=900&q=85", "is_primary": false }
+        ]
+      },
+      {
+        "id": "v1_blue_m",
+        "sku": "RS001-BLU-M",
         "price": 1299,
         "discount_percent": 20,
         "original_price": 1625,
@@ -33,8 +61,23 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Blue" },
         "images": [
-          { "id": "i3", "url": "https://images.unsplash.com/photo-1603252109303-2751441dd157", "is_primary": true },
-          { "id": "i4", "url": "https://images.unsplash.com/photo-1598032895397-b9472444bf93" }
+          { "id": "i3", "url": "https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i4", "url": "https://images.unsplash.com/photo-1598032895397-b9472444bf93?auto=format&fit=crop&w=900&q=85", "is_primary": false }
+        ]
+      },
+      {
+        "id": "v1_blue_l",
+        "sku": "RS001-BLU-L",
+        "price": 1299,
+        "discount_percent": 20,
+        "original_price": 1625,
+        "final_price": 1299,
+        "stock": 6,
+        "Status": "Low Stock",
+        "attribute_groups": { "size": "L", "color": "Blue" },
+        "images": [
+          { "id": "i3_l", "url": "https://images.unsplash.com/photo-1603252109303-2751441dd157?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i4_l", "url": "https://images.unsplash.com/photo-1598032895397-b9472444bf93?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -43,30 +86,58 @@
   },
   {
     "id": "p2",
-    "name": "H&M Women Floral Summer Dress",
-    "short_description": "Lightweight floral A-line dress",
-    "base_price": 0,
+    "name": "H&M Floral Breeze Summer Dress",
+    "short_description": "Airy A-line floral midi dress with softly cinched waist and dreamy drape.",
+    "description": "Crafted in featherlight woven viscose that sways with every step, this floral summer silhouette features a flattering sweetheart neckline, delicate flutter sleeves, and a softly lined skirt for all-day comfort.",
+    "category": "Dresses",
+    "tag": "atelier favorite",
+    "rating": 4.8,
+    "review_count": 214,
+    "base_price": 1999,
     "currency": "INR",
     "brand": { "id": "b2", "name": "H&M" },
+    "highlights": [
+      "Featherlight breathable viscose-cotton blend",
+      "Smocked back panel for a custom waist fit",
+      "Hidden side-seam pockets for everyday essentials",
+      "Soft cotton lining prevents sheerness"
+    ],
+    "fabric_care": "Hand wash cold or gentle machine wash in a laundry bag. Steam lightly while damp.",
+    "delivery_estimate": "2–4 business days",
     "variants": [
       {
-        "id": "v2_yellow",
-        "sku": "HM002-YEL",
+        "id": "v2_yellow_s",
+        "sku": "HM002-YEL-S",
+        "price": 1999,
+        "discount_percent": 10,
+        "original_price": 2220,
+        "final_price": 1999,
+        "stock": 5,
+        "Status": "Low Stock",
+        "attribute_groups": { "size": "S", "color": "Yellow" },
+        "images": [
+          { "id": "i5", "url": "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i6", "url": "https://images.unsplash.com/photo-1515347619152-09bb333b2bf4?auto=format&fit=crop&w=900&q=85", "is_primary": false }
+        ]
+      },
+      {
+        "id": "v2_yellow_m",
+        "sku": "HM002-YEL-M",
         "price": 1999,
         "discount_percent": 10,
         "original_price": 2220,
         "final_price": 1999,
         "stock": 15,
-        "Status": "Low Stock",
+        "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Yellow" },
         "images": [
-          { "id": "i5", "url": "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1", "is_primary": true },
-          { "id": "i6", "url": "https://images.unsplash.com/photo-1515347619152-09bb333b2bf4" }
+          { "id": "i5_m", "url": "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i6_m", "url": "https://images.unsplash.com/photo-1515347619152-09bb333b2bf4?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v2_blue",
-        "sku": "HM002-BLU",
+        "id": "v2_blue_m",
+        "sku": "HM002-BLU-M",
         "price": 1999,
         "discount_percent": 10,
         "original_price": 2220,
@@ -75,8 +146,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Blue" },
         "images": [
-          { "id": "i7", "url": "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446", "is_primary": true },
-          { "id": "i8", "url": "https://images.unsplash.com/photo-1520975916090-3105956dac38" }
+          { "id": "i7", "url": "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i8", "url": "https://images.unsplash.com/photo-1520975916090-3105956dac38?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -85,15 +156,28 @@
   },
   {
     "id": "p3",
-    "name": "Levi's Men 511 Slim Fit Jeans",
-    "short_description": "Classic stretch denim jeans",
-    "base_price": 0,
+    "name": "Levi's 511 Comfort Stretch Jeans",
+    "short_description": "Modern slim-fit denim with subtle stretch that moves effortlessly with you.",
+    "description": "Our signature everyday denim cut sits cleanly below the waist with a streamlined leg from hip to ankle. Engineered with 2% elastane for day-long recovery without losing its crisp vintage texture.",
+    "category": "Denim",
+    "tag": "soft staple",
+    "rating": 4.7,
+    "review_count": 302,
+    "base_price": 2499,
     "currency": "INR",
     "brand": { "id": "b3", "name": "Levi's" },
+    "highlights": [
+      "98% premium cotton, 2% comfort stretch elastane",
+      "Classic 5-pocket styling with reinforced rivets",
+      "Color-lock indigo wash resists fading",
+      "Smooth YKK zip fly with signature shank button"
+    ],
+    "fabric_care": "Wash inside out in cold water every 5–6 wears. Do not bleach; tumble dry low.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v3_light_blue",
-        "sku": "LV003-LBLU",
+        "id": "v3_light_blue_32",
+        "sku": "LV003-LBLU-32",
         "price": 2499,
         "discount_percent": 15,
         "original_price": 2940,
@@ -102,13 +186,28 @@
         "Status": "Available",
         "attribute_groups": { "size": "32", "color": "Light Blue" },
         "images": [
-          { "id": "i9", "url": "https://images.unsplash.com/photo-1542272604-787c3835535d", "is_primary": true },
-          { "id": "i10", "url": "https://images.unsplash.com/photo-1582552938357-32b906df40cb" }
+          { "id": "i9", "url": "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i10", "url": "https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v3_black",
-        "sku": "LV003-BLK",
+        "id": "v3_light_blue_34",
+        "sku": "LV003-LBLU-34",
+        "price": 2499,
+        "discount_percent": 15,
+        "original_price": 2940,
+        "final_price": 2499,
+        "stock": 22,
+        "Status": "Available",
+        "attribute_groups": { "size": "34", "color": "Light Blue" },
+        "images": [
+          { "id": "i9_34", "url": "https://images.unsplash.com/photo-1542272604-787c3835535d?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i10_34", "url": "https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=900&q=85", "is_primary": false }
+        ]
+      },
+      {
+        "id": "v3_black_32",
+        "sku": "LV003-BLK-32",
         "price": 2499,
         "discount_percent": 15,
         "original_price": 2940,
@@ -117,8 +216,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "32", "color": "Black" },
         "images": [
-          { "id": "i11", "url": "https://images.unsplash.com/photo-1602293589930-45aad59ba3ab", "is_primary": true },
-          { "id": "i12", "url": "https://images.unsplash.com/photo-1584865288642-42078afe6942" }
+          { "id": "i11", "url": "https://images.unsplash.com/photo-1602293589930-45aad59ba3ab?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i12", "url": "https://images.unsplash.com/photo-1584865288642-42078afe6942?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -127,15 +226,28 @@
   },
   {
     "id": "p4",
-    "name": "Zara Women Basic Top",
-    "short_description": "Ribbed knit sleeveless top",
-    "base_price": 0,
+    "name": "Zara Soft Ribbed Knit Top",
+    "short_description": "Sculpting fine-rib sleeveless knit top made for effortless minimal layering.",
+    "description": "Spun from silky modal-cotton yarns in a fine vertical rib, this wardrobe essential hugs gently without clinging. Style it solo with wide-leg denim or tucked under a cropped cardigan.",
+    "category": "Tops & Knits",
+    "tag": "new drop",
+    "rating": 4.9,
+    "review_count": 96,
+    "base_price": 899,
     "currency": "INR",
     "brand": { "id": "b4", "name": "Zara" },
+    "highlights": [
+      "Ultra-soft cotton-modal fine rib knit",
+      "Double-stitched neckline holds shape all day",
+      "Breathable, non-itchy finish against skin",
+      "Versatile length for tucked or untucked styling"
+    ],
+    "fabric_care": "Cold gentle machine wash; reshape and dry flat to preserve knit elasticity.",
+    "delivery_estimate": "2–4 business days",
     "variants": [
       {
-        "id": "v4_white",
-        "sku": "ZR004-WHT",
+        "id": "v4_white_s",
+        "sku": "ZR004-WHT-S",
         "price": 899,
         "discount_percent": 0,
         "original_price": 899,
@@ -144,13 +256,28 @@
         "Status": "Available",
         "attribute_groups": { "size": "S", "color": "White" },
         "images": [
-          { "id": "i13", "url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c", "is_primary": true },
-          { "id": "i14", "url": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b" }
+          { "id": "i13", "url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i14", "url": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v4_black",
-        "sku": "ZR004-BLK",
+        "id": "v4_white_m",
+        "sku": "ZR004-WHT-M",
+        "price": 899,
+        "discount_percent": 0,
+        "original_price": 899,
+        "final_price": 899,
+        "stock": 18,
+        "Status": "Available",
+        "attribute_groups": { "size": "M", "color": "White" },
+        "images": [
+          { "id": "i13_m", "url": "https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i14_m", "url": "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=85", "is_primary": false }
+        ]
+      },
+      {
+        "id": "v4_black_s",
+        "sku": "ZR004-BLK-S",
         "price": 899,
         "discount_percent": 0,
         "original_price": 899,
@@ -159,8 +286,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "S", "color": "Black" },
         "images": [
-          { "id": "i15", "url": "https://images.unsplash.com/photo-1503341455253-b2e723bb3dbb", "is_primary": true },
-          { "id": "i16", "url": "https://images.unsplash.com/photo-1536766820879-059fec98ec0a" }
+          { "id": "i15", "url": "https://images.unsplash.com/photo-1503341455253-b2e723bb3dbb?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i16", "url": "https://images.unsplash.com/photo-1536766820879-059fec98ec0a?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -169,15 +296,28 @@
   },
   {
     "id": "p5",
-    "name": "Puma Men Graphic T-Shirt",
-    "short_description": "Cotton round neck graphic tee",
-    "base_price": 0,
+    "name": "Puma Cloud-Cotton Graphic Tee",
+    "short_description": "Relaxed crew-neck graphic tee crafted from bio-washed jersey cotton.",
+    "description": "Built for off-duty ease, this graphic t-shirt pairs heavyweight breathable jersey with a soft water-based chest print that stays crisp wash after wash.",
+    "category": "Tops & Knits",
+    "tag": "cozy pick",
+    "rating": 4.5,
+    "review_count": 175,
+    "base_price": 699,
     "currency": "INR",
     "brand": { "id": "b5", "name": "Puma" },
+    "highlights": [
+      "200 GSM bio-washed combed cotton jersey",
+      "Crack-resistant soft-hand screen graphic",
+      "Ribbed crew collar resists stretching",
+      "Tagless neck print for irritation-free wear"
+    ],
+    "fabric_care": "Machine wash cold inside out. Do not iron directly over print.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v5_black",
-        "sku": "PM005-BLK",
+        "id": "v5_black_m",
+        "sku": "PM005-BLK-M",
         "price": 699,
         "discount_percent": 30,
         "original_price": 999,
@@ -186,13 +326,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Black" },
         "images": [
-          { "id": "i17", "url": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab", "is_primary": true },
-          { "id": "i18", "url": "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a" }
+          { "id": "i17", "url": "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i18", "url": "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v5_white",
-        "sku": "PM005-WHT",
+        "id": "v5_white_m",
+        "sku": "PM005-WHT-M",
         "price": 699,
         "discount_percent": 30,
         "original_price": 999,
@@ -201,8 +341,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "White" },
         "images": [
-          { "id": "i19", "url": "https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9", "is_primary": true },
-          { "id": "i20", "url": "https://images.unsplash.com/photo-1574180566232-aaad1b5b8450" }
+          { "id": "i19", "url": "https://images.unsplash.com/photo-1529374255404-311a2a4f1fd9?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i20", "url": "https://images.unsplash.com/photo-1574180566232-aaad1b5b8450?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -211,15 +351,28 @@
   },
   {
     "id": "p6",
-    "name": "Biba Women Ethnic Kurti",
-    "short_description": "Cotton straight ethnic kurti",
-    "base_price": 0,
+    "name": "Biba Blossom Embroidered Kurti",
+    "short_description": "Delicately detailed cotton straight kurti in gentle pastel hues.",
+    "description": "Tailored from airy cambric cotton and accented with fine tonal threadwork along the placket, this straight-cut kurti brings artisanal grace to workdays and festive brunches alike.",
+    "category": "Ethnic Wear",
+    "tag": "handcrafted",
+    "rating": 4.8,
+    "review_count": 149,
+    "base_price": 1499,
     "currency": "INR",
     "brand": { "id": "b6", "name": "Biba" },
+    "highlights": [
+      "100% breathable cambric cotton",
+      "Fine tonal embroidery along neckline and cuffs",
+      "Side slits for easy movement",
+      "Pairs cleanly with palazzos, denim, or leggings"
+    ],
+    "fabric_care": "Gentle hand wash separately in cold water. Dry in shade.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v6_pink",
-        "sku": "BB006-PNK",
+        "id": "v6_pink_m",
+        "sku": "BB006-PNK-M",
         "price": 1499,
         "discount_percent": 25,
         "original_price": 1999,
@@ -228,13 +381,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Pink" },
         "images": [
-          { "id": "i21", "url": "https://images.unsplash.com/photo-1618354691373-d851c5c3a990", "is_primary": true },
-          { "id": "i22", "url": "https://images.unsplash.com/photo-1583391733958-6c782781b09b" }
+          { "id": "i21", "url": "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i22", "url": "https://images.unsplash.com/photo-1583391733958-6c782781b09b?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v6_green",
-        "sku": "BB006-GRN",
+        "id": "v6_green_m",
+        "sku": "BB006-GRN-M",
         "price": 1499,
         "discount_percent": 25,
         "original_price": 1999,
@@ -243,8 +396,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "M", "color": "Green" },
         "images": [
-          { "id": "i23", "url": "https://images.unsplash.com/photo-1603485078563-305d21a2eb36", "is_primary": true },
-          { "id": "i24", "url": "https://images.unsplash.com/photo-1602810318029-4d6232b704e6" }
+          { "id": "i23", "url": "https://images.unsplash.com/photo-1603485078563-305d21a2eb36?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i24", "url": "https://images.unsplash.com/photo-1602810318029-4d6232b704e6?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -253,15 +406,28 @@
   },
   {
     "id": "p7",
-    "name": "Nike Men Running Shorts",
-    "short_description": "Dri-FIT athletic training shorts",
-    "base_price": 0,
+    "name": "Nike Dri-FIT Motion Shorts",
+    "short_description": "Featherlight moisture-wicking athletic shorts for training and lounging.",
+    "description": "Designed with quick-dry Dri-FIT micro-weave fabric and breathable mesh side panels, these shorts keep you cool through morning runs, studio sessions, and relaxed weekends.",
+    "category": "Activewear",
+    "tag": "active pick",
+    "rating": 4.6,
+    "review_count": 88,
+    "base_price": 1299,
     "currency": "INR",
     "brand": { "id": "b7", "name": "Nike" },
+    "highlights": [
+      "Sweat-wicking Dri-FIT performance weave",
+      "Elastic waistband with internal drawcord",
+      "Deep zip pocket secures phone and keys",
+      "Split hem allows full range of motion"
+    ],
+    "fabric_care": "Machine wash cold; do not use fabric softener. Hang dry.",
+    "delivery_estimate": "2–4 business days",
     "variants": [
       {
-        "id": "v7_grey",
-        "sku": "NK007-GRY",
+        "id": "v7_grey_l",
+        "sku": "NK007-GRY-L",
         "price": 1299,
         "discount_percent": 10,
         "original_price": 1445,
@@ -270,13 +436,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "L", "color": "Grey" },
         "images": [
-          { "id": "i25", "url": "https://images.unsplash.com/photo-1591195853828-11db59a44f6b", "is_primary": true },
-          { "id": "i26", "url": "https://images.unsplash.com/photo-1565084888279-aca607ecce0c" }
+          { "id": "i25", "url": "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i26", "url": "https://images.unsplash.com/photo-1565084888279-aca607ecce0c?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v7_black",
-        "sku": "NK007-BLK",
+        "id": "v7_black_l",
+        "sku": "NK007-BLK-L",
         "price": 1299,
         "discount_percent": 10,
         "original_price": 1445,
@@ -285,8 +451,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "L", "color": "Black" },
         "images": [
-          { "id": "i27", "url": "https://images.unsplash.com/photo-1538805060514-97d9cc17730c", "is_primary": true },
-          { "id": "i28", "url": "https://images.unsplash.com/photo-1505554746356-02e5a6a68fc7" }
+          { "id": "i27", "url": "https://images.unsplash.com/photo-1538805060514-97d9cc17730c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i28", "url": "https://images.unsplash.com/photo-1505554746356-02e5a6a68fc7?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -295,15 +461,28 @@
   },
   {
     "id": "p8",
-    "name": "Mango Women High-Waist Jeans",
-    "short_description": "Flared fit retro style jeans",
-    "base_price": 0,
+    "name": "Mango High-Waist Retro Flared Jeans",
+    "short_description": "Elongating high-rise wide-leg denim with soft vintage wash.",
+    "description": "Tailored to sit high at the natural waist and skim into a breezy retro flare, these jeans balance structured vintage denim character with cloud-soft wearability.",
+    "category": "Denim",
+    "tag": "bestseller",
+    "rating": 4.9,
+    "review_count": 184,
+    "base_price": 2899,
     "currency": "INR",
     "brand": { "id": "b8", "name": "Mango" },
+    "highlights": [
+      "Flattering high-rise waist with elongating drape",
+      "Softened organic cotton denim blend",
+      "Clean blind-stitched hem",
+      "Pairs effortlessly with ribbed tops and sneakers"
+    ],
+    "fabric_care": "Cold machine wash inside out with mild detergent. Line dry.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v8_blue",
-        "sku": "MG008-BLU",
+        "id": "v8_blue_28",
+        "sku": "MG008-BLU-28",
         "price": 2899,
         "discount_percent": 20,
         "original_price": 3625,
@@ -312,13 +491,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "28", "color": "Blue" },
         "images": [
-          { "id": "i29", "url": "https://images.unsplash.com/photo-1541099649105-f69ad21f3246", "is_primary": true },
-          { "id": "i30", "url": "https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec" }
+          { "id": "i29", "url": "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i30", "url": "https://images.unsplash.com/photo-1584370848010-d7fe6bc767ec?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v8_white",
-        "sku": "MG008-WHT",
+        "id": "v8_white_28",
+        "sku": "MG008-WHT-28",
         "price": 2899,
         "discount_percent": 20,
         "original_price": 3625,
@@ -327,8 +506,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "28", "color": "White" },
         "images": [
-          { "id": "i31", "url": "https://images.unsplash.com/photo-1604136172384-a14eb2ed9ee8", "is_primary": true },
-          { "id": "i32", "url": "https://images.unsplash.com/photo-1582552938357-32b906df40cb" }
+          { "id": "i31", "url": "https://images.unsplash.com/photo-1604136172384-a14eb2ed9ee8?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i32", "url": "https://images.unsplash.com/photo-1582552938357-32b906df40cb?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -337,15 +516,28 @@
   },
   {
     "id": "p9",
-    "name": "Allen Solly Men Formal Trousers",
-    "short_description": "Slim fit flat front trousers",
-    "base_price": 0,
+    "name": "Allen Solly Tailored Smart Trousers",
+    "short_description": "Crisp flat-front slim trousers with wrinkle-resistant stretch.",
+    "description": "Cut for clean lines and effortless polish, these trousers feature a breathable poly-viscose twill with gentle two-way stretch so you stay comfortable from desk to dinner.",
+    "category": "Trousers",
+    "tag": "smart staple",
+    "rating": 4.6,
+    "review_count": 73,
+    "base_price": 1799,
     "currency": "INR",
     "brand": { "id": "b9", "name": "Allen Solly" },
+    "highlights": [
+      "Wrinkle-resistant two-way stretch twill",
+      "Tailored flat front with clean tapered ankle",
+      "Concealed coin pocket and twin welt back pockets",
+      "All-season breathable weave"
+    ],
+    "fabric_care": "Gentle machine wash cold or dry clean. Warm iron on reverse.",
+    "delivery_estimate": "3–5 business days",
     "variants": [
       {
-        "id": "v9_beige",
-        "sku": "AS009-BGE",
+        "id": "v9_beige_32",
+        "sku": "AS009-BGE-32",
         "price": 1799,
         "discount_percent": 15,
         "original_price": 2115,
@@ -354,13 +546,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "32", "color": "Beige" },
         "images": [
-          { "id": "i33", "url": "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80", "is_primary": true },
-          { "id": "i34", "url": "https://images.unsplash.com/photo-1506629082955-511b1aa562c8" }
+          { "id": "i33", "url": "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i34", "url": "https://images.unsplash.com/photo-1506629082955-511b1aa562c8?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
-        "id": "v9_charcoal",
-        "sku": "AS009-CHR",
+        "id": "v9_charcoal_32",
+        "sku": "AS009-CHR-32",
         "price": 1799,
         "discount_percent": 15,
         "original_price": 2115,
@@ -369,8 +561,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "32", "color": "Charcoal" },
         "images": [
-          { "id": "i35", "url": "https://images.unsplash.com/photo-1594938384824-02290fcbf1e3", "is_primary": true },
-          { "id": "i36", "url": "https://images.unsplash.com/photo-1594938291221-94f18cbb5660" }
+          { "id": "i35", "url": "https://images.unsplash.com/photo-1594938384824-02290fcbf1e3?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i36", "url": "https://images.unsplash.com/photo-1594938291221-94f18cbb5660?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],
@@ -379,15 +571,28 @@
   },
   {
     "id": "p10",
-    "name": "Fabindia Women Cotton Saree",
-    "short_description": "Traditional block printed cotton saree",
-    "base_price": 0,
+    "name": "Fabindia Handblock Cotton Saree",
+    "short_description": "Artisanal hand-block printed pure cotton saree with woven border.",
+    "description": "Hand-printed in small batches by master craftspeople using carved wooden blocks, this airy mul-cotton saree drapes softly and grows even gentler with every wash.",
+    "category": "Ethnic Wear",
+    "tag": "small batch",
+    "rating": 4.9,
+    "review_count": 112,
+    "base_price": 2499,
     "currency": "INR",
     "brand": { "id": "b10", "name": "Fabindia" },
+    "highlights": [
+      "100% pure handloom mul cotton (5.5m + 0.8m blouse piece)",
+      "Authentic artisanal hand-block botanical motifs",
+      "Featherlight drape ideal for warm climates",
+      "Woven selvedge border with delicate tassels"
+    ],
+    "fabric_care": "Dry clean first wash; subsequent gentle cold hand wash with mild soap.",
+    "delivery_estimate": "4–6 business days",
     "variants": [
       {
         "id": "v10_green",
-        "sku": "FB010-GRN",
+        "sku": "FB010-GRN-FS",
         "price": 2499,
         "discount_percent": 10,
         "original_price": 2775,
@@ -396,13 +601,13 @@
         "Status": "Available",
         "attribute_groups": { "size": "Free Size", "color": "Green" },
         "images": [
-          { "id": "i37", "url": "https://images.unsplash.com/photo-1602810317830-7a0d1b6b3f0e", "is_primary": true },
-          { "id": "i38", "url": "https://images.unsplash.com/photo-1583391733958-6c782781b09b" }
+          { "id": "i37", "url": "https://images.unsplash.com/photo-1602810317830-7a0d1b6b3f0e?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i38", "url": "https://images.unsplash.com/photo-1583391733958-6c782781b09b?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       },
       {
         "id": "v10_blue",
-        "sku": "FB010-BLU",
+        "sku": "FB010-BLU-FS",
         "price": 2499,
         "discount_percent": 10,
         "original_price": 2775,
@@ -411,8 +616,8 @@
         "Status": "Available",
         "attribute_groups": { "size": "Free Size", "color": "Blue" },
         "images": [
-          { "id": "i39", "url": "https://images.unsplash.com/photo-1610030469983-98e550d6193c", "is_primary": true },
-          { "id": "i40", "url": "https://images.unsplash.com/photo-1596484552834-6a58f860da18" }
+          { "id": "i39", "url": "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=900&q=85", "is_primary": true },
+          { "id": "i40", "url": "https://images.unsplash.com/photo-1596484552834-6a58f860da18?auto=format&fit=crop&w=900&q=85", "is_primary": false }
         ]
       }
     ],

@@ -1,205 +1,356 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
-import { Search, Heart, ShoppingBag, Menu, X, ChevronRight } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
-import { Link, useLocation } from "react-router-dom"; // Assuming you are using react-router
+  Heart,
+  LogIn,
+  Menu,
+  Search,
+  ShoppingBag,
+  User as UserIcon,
+  X,
+} from "lucide-react";
 
-const Navbar = () => {
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useLogoutMutation } from "@/redux/services/authApi";
+import { logout as logoutAction } from "@/redux/slices/authSlice";
+import MobileNavDrawer, {
+  type NavbarUser,
+} from "./navbar/MobileNavDrawer";
+
+interface NavbarProps {
+  /** Pass live counts once cartApi / wishlistApi are wired */
+  cartCount?: number;
+  wishlistCount?: number;
+}
+
+const DESKTOP_LINKS = [
+  { to: "/shop/home", label: "Home" },
+  { to: "/shop/products", label: "Products" },
+  { to: "/shop/collections", label: "Collections" },
+];
+
+const getInitials = (name?: string) => {
+  if (!name?.trim()) return "";
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+};
+
+const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const location = useLocation();
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
+
+  const auth = useSelector(
+    (state: { auth?: { token?: string | null; user?: NavbarUser | null } }) =>
+      state.auth
+  );
+  const isLoggedIn = Boolean(auth?.token);
+  const currentUser = auth?.user ?? null;
+
+  const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation();
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  
-  // Optional: Close mobile menu when route changes
-  const location = useLocation();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // Close menus on route navigation
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setIsSearchOpen(false);
   }, [location.pathname]);
 
-  // Prevent scrolling when mobile menu is open
+  // Subtle shadow depth on scroll
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Auto-focus mobile search bar when expanded
+  useEffect(() => {
+    if (isSearchOpen) {
+      mobileSearchRef.current?.focus();
     }
-  }, [isMobileMenuOpen]);
+  }, [isSearchOpen]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = searchQuery.trim();
+    if (!cleaned) {
+      navigate("/shop/products");
+    } else {
+      navigate(`/shop/products?q=${encodeURIComponent(cleaned)}`);
+    }
+    setIsSearchOpen(false);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await logoutMutation().unwrap();
+    } catch {
+      // Clear local session even if backend token expired
+    } finally {
+      dispatch(logoutAction());
+      setIsMobileMenuOpen(false);
+      navigate("/auth/login", { replace: true });
+    }
+  };
+
+  const isRouteActive = (to: string) =>
+    location.pathname === to ||
+    (to === "/shop/products" && location.pathname.startsWith("/shop/product"));
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full border-b border-stone-200/50 bg-white/80 backdrop-blur-md transition-all">
-        <div className="flex h-20 items-center justify-between max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+      <header
+        className={`sticky top-0 z-50 w-full font-['Quicksand',sans-serif] text-[#3E2329] transition-all duration-300 ${
+          isScrolled
+            ? "bg-[#FDECF2]/95 border-b border-[#E3ACBF] shadow-[0_10px_30px_rgba(130,36,70,0.14)] backdrop-blur-xl"
+            : "bg-[#FFF4F8]/90 border-b border-[#EBC1CF]/90 backdrop-blur-lg"
+        }`}
+      >
+        {/* Top Plum-Berry Couture Accent Strip */}
+        <div
+          aria-hidden="true"
+          className="h-[3px] w-full bg-gradient-to-r from-[#4A1F2E] via-[#A63A5D] to-[#D96B8F]"
+        />
 
-          {/* LEFT: Mobile Menu Button & Brand */}
-          <div className="flex items-center gap-4 lg:gap-10">
-            
-            {/* Mobile Hamburger Menu */}
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="md:hidden text-stone-600 hover:text-rose-600 hover:bg-rose-50"
+        <div className="mx-auto flex h-14 sm:h-16 lg:h-[72px] max-w-[1440px] items-center justify-between gap-2 sm:gap-4 px-2.5 sm:px-6 lg:px-8">
+          {/* LEFT: Hamburger + Brand + Desktop Links */}
+          <div className="flex items-center gap-2 sm:gap-3 lg:gap-8 min-w-0">
+            {/* Mobile Hamburger Trigger */}
+            <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              className="md:hidden size-9 rounded-full bg-[#FAE6EE] hover:bg-[#F3CAD8] border border-[#E5B2C3] flex items-center justify-center text-[#4A2B33] active:scale-95 transition-all cursor-pointer shrink-0"
             >
-              <Menu className="h-6 w-6" />
-            </Button>
+              <Menu className="h-4.5 w-4.5" />
+            </button>
 
-            {/* Brand Logo */}
-            <Link to="/shop/home" className="flex items-center gap-2">
+            {/* Brand Mark */}
+            <Link
+              to="/shop/home"
+              className="group flex items-center gap-1.5 shrink-0 focus:outline-none"
+            >
               <span
-                className="text-3xl font-semibold tracking-tight text-rose-900 drop-shadow-xs"
-                style={{ fontFamily: "'Dancing Script', 'Brush Script MT', 'Caveat', cursive" }}
+                className="text-[1.75rem] sm:text-3xl font-semibold tracking-tight text-[#46212C] group-hover:text-[#9E3558] transition-colors leading-none"
+                style={{
+                  fontFamily:
+                    "'Dancing Script', 'Brush Script MT', 'Caveat', cursive",
+                }}
               >
                 PikaPika.
               </span>
+              <span className="hidden xl:inline-flex items-center rounded-full border border-[#E5AEC0] bg-[#FAE1EA] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#9E385A]">
+                ✿ atelier
+              </span>
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex gap-8">
-              <Link to="/shop/home" className="text-sm font-medium text-stone-600 hover:text-rose-600 transition-colors">
-                Home
-              </Link>
-              <Link to="/shop/products" className="text-sm font-medium text-stone-600 hover:text-rose-600 transition-colors">
-                Products
-              </Link>
-              <Link to="/shop/collections" className="text-sm font-medium text-stone-600 hover:text-rose-600 transition-colors">
-                Collections
-              </Link>
+            {/* Desktop Pill Navigation */}
+            <nav
+              aria-label="Primary navigation"
+              className="hidden md:flex items-center gap-1 rounded-full bg-[#FAE6EE]/80 border border-[#E8B8C8]/80 p-1"
+            >
+              {DESKTOP_LINKS.map((link) => {
+                const active = isRouteActive(link.to);
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    className={`px-3.5 lg:px-4 py-1.5 rounded-full text-xs lg:text-[13px] font-bold transition-all ${
+                      active
+                        ? "bg-[#46242E] text-[#FFF5F8] shadow-xs"
+                        : "text-[#6E4450] hover:text-[#3E2329] hover:bg-[#FFF6F9]/80"
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
             </nav>
           </div>
 
           {/* MIDDLE: Desktop Search Bar */}
-          <div className="hidden lg:flex flex-1 max-w-md mx-8 relative group">
-            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-              <Search className="h-4 w-4 text-stone-400 group-focus-within:text-rose-500 transition-colors" />
-            </div>
-            <Input
-              type="text"
-              placeholder="Search for cozy sweaters, dresses..."
-              className="w-full pl-11 pr-4 py-6 rounded-full bg-stone-100/80 border-transparent focus:bg-white focus:border-rose-200 focus:ring-2 focus:ring-rose-100 transition-all font-light text-stone-700 placeholder:text-stone-400 shadow-none"
+          <form
+            onSubmit={handleSearchSubmit}
+            className="hidden lg:flex flex-1 max-w-md mx-4 relative group"
+          >
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9E6B7B] group-focus-within:text-[#B54368] transition-colors"
             />
-          </div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search cozy knits, dresses, kurtis..."
+              aria-label="Search boutique products"
+              className="w-full h-10 pl-10 pr-9 rounded-full bg-[#FFF9FB] border border-[#E3B0C1] text-xs xl:text-sm font-medium text-[#3E2329] placeholder:text-[#A47D88] shadow-xs focus:bg-white focus:outline-none focus:border-[#C8557A] focus:ring-2 focus:ring-[#C8557A]/25 transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9E7581] hover:text-[#3E2329] cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </form>
 
-          {/* RIGHT: Actions */}
-          <div className="flex items-center gap-2 sm:gap-4">
-            
-            {/* Mobile Search Toggle */}
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              className="lg:hidden text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-full"
-              onClick={() => setIsSearchOpen(!isSearchOpen)}
+          {/* RIGHT: Action Icons & Profile */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Mobile / Tablet Search Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsSearchOpen((prev) => !prev)}
+              aria-label={isSearchOpen ? "Close search" : "Search products"}
+              aria-expanded={isSearchOpen}
+              className={`lg:hidden size-9 sm:size-10 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
+                isSearchOpen
+                  ? "bg-[#46242E] border-[#46242E] text-[#FFF5F8]"
+                  : "bg-[#FFF9FB] border-[#E5B2C3] text-[#5C3640] hover:bg-[#FAE6EE]"
+              }`}
             >
-              {isSearchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-            </Button>
+              {isSearchOpen ? (
+                <X className="h-4 w-4" />
+              ) : (
+                <Search className="h-4 w-4" />
+              )}
+            </button>
 
             {/* Wishlist */}
-            <Link to="/shop/wishlist">
-              <Button variant="ghost" size="icon" className="text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-full">
-                <Heart className="h-5 w-5" />
-              </Button>
-            </Link>
-
-            {/* Cart with Notification Badge */}
-            <Link to="/shop/cart">
-              <Button variant="ghost" size="icon" className="relative text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-full">
-                <ShoppingBag className="h-5 w-5" />
-                <span className="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white border-2 border-white">
-                  2
+            <Link
+              to="/shop/wishlist"
+              aria-label="Saved Wishlist"
+              className={`relative size-9 sm:size-10 rounded-full border flex items-center justify-center transition-all ${
+                location.pathname === "/shop/wishlist"
+                  ? "bg-[#46242E] border-[#46242E] text-[#FF9EB8]"
+                  : "bg-[#FFF9FB] border-[#E5B2C3] text-[#5C3640] hover:bg-[#FAE6EE] hover:text-[#B54368]"
+              }`}
+            >
+              <Heart className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#46242E] px-1 text-[9px] font-extrabold text-[#FFF5F8] ring-2 ring-[#FFF4F8]">
+                  {wishlistCount > 9 ? "9+" : wishlistCount}
                 </span>
-              </Button>
+              )}
             </Link>
 
-            {/* User Avatar Divider (Hidden on very small screens) */}
-            <div className="h-8 w-[1px] bg-stone-200 mx-1 hidden sm:block"></div>
+            {/* Shopping Bag */}
+            <Link
+              to="/shop/cart"
+              aria-label="Shopping Bag"
+              className={`relative size-9 sm:size-10 rounded-full border flex items-center justify-center transition-all ${
+                location.pathname === "/shop/cart"
+                  ? "bg-[#46242E] border-[#46242E] text-[#FFF5F8]"
+                  : "bg-[#FFF9FB] border-[#E5B2C3] text-[#5C3640] hover:bg-[#FAE6EE] hover:text-[#B54368]"
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#A63A5D] px-1 text-[9px] font-extrabold text-white ring-2 ring-[#FFF4F8]">
+                  {cartCount > 9 ? "9+" : cartCount}
+                </span>
+              )}
+            </Link>
 
-            {/* User Profile Avatar (Desktop/Tablet) */}
-            <Link to="/shop/profile" className="hidden sm:block">
-              <Button variant="ghost" className="rounded-full p-1 hover:bg-rose-50">
-                <Avatar className="h-8 w-8 border border-stone-200">
-                  <AvatarImage src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces" alt="@user" />
-                  <AvatarFallback className="bg-rose-100 text-rose-900 text-xs">US</AvatarFallback>
+            {/* Subtle Divider (Tablet/Desktop) */}
+            <div
+              aria-hidden="true"
+              className="hidden sm:block h-6 w-px bg-[#E5B2C3]/90 mx-0.5"
+            />
+
+            {/* Profile Avatar / Sign In CTA */}
+            {isLoggedIn ? (
+              <Link
+                to="/shop/profile"
+                aria-label="My Account"
+                className="inline-flex items-center gap-2 rounded-full border border-[#E3ACBF] bg-[#FFF9FB] hover:bg-[#FAE6EE] p-0.5 sm:pr-3 transition-all shadow-xs"
+              >
+                <Avatar className="size-8 sm:size-8 border border-[#E5B2C3]">
+                  <AvatarImage
+                    src={currentUser?.avatar}
+                    alt={currentUser?.full_name || "Profile"}
+                  />
+                  <AvatarFallback className="bg-gradient-to-br from-[#F7D7E3] to-[#E5A7BC] text-[#46242E] text-[11px] font-bold">
+                    {getInitials(currentUser?.full_name) || (
+                      <UserIcon className="w-3.5 h-3.5 text-[#9E385A]" />
+                    )}
+                  </AvatarFallback>
                 </Avatar>
-              </Button>
-            </Link>
+                <span className="hidden sm:inline max-w-[90px] truncate text-xs font-bold text-[#3E2329]">
+                  {currentUser?.full_name?.split(" ")[0] || "Account"}
+                </span>
+              </Link>
+            ) : (
+              <Link
+                to="/auth/login"
+                className="inline-flex items-center gap-1.5 h-9 sm:h-10 px-3 sm:px-4 rounded-full bg-gradient-to-r from-[#CF5A7F] via-[#BF4A70] to-[#A63A5D] hover:from-[#BF4B70] hover:to-[#922F50] text-white text-[11px] sm:text-xs font-bold shadow-sm active:scale-95 transition-all"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign In</span>
+              </Link>
+            )}
           </div>
         </div>
 
-        {/* Mobile Search Dropdown Area */}
-        <div className={`lg:hidden w-full overflow-hidden transition-all duration-300 ease-in-out bg-white ${isSearchOpen ? "max-h-24 border-b border-stone-200 opacity-100" : "max-h-0 opacity-0"}`}>
-          <div className="px-4 pb-4 pt-2">
+        {/* Expandable Mobile / Tablet Search Drawer */}
+        <div
+          className={`lg:hidden overflow-hidden transition-all duration-250 ease-out bg-[#FFF4F8] ${
+            isSearchOpen
+              ? "max-h-20 border-t border-[#E8B8C8]/80 opacity-100"
+              : "max-h-0 opacity-0"
+          }`}
+        >
+          <form onSubmit={handleSearchSubmit} className="px-3 py-2.5 sm:px-6">
             <div className="relative">
-              <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-stone-400" />
-              </div>
-              <Input
-                type="text"
-                placeholder="Search products..."
-                className="w-full pl-11 pr-4 py-5 rounded-full bg-stone-100 border-transparent focus:bg-white focus:border-rose-200 focus:ring-2 focus:ring-rose-100 font-light text-stone-700 placeholder:text-stone-400"
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9E385A]"
               />
+              <input
+                ref={mobileSearchRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search dresses, tops, brands..."
+                aria-label="Search boutique products"
+                className="w-full h-10 pl-10 pr-20 rounded-full bg-white border border-[#E2ADC0] text-xs sm:text-sm font-medium text-[#3E2329] placeholder:text-[#A47D88] focus:outline-none focus:border-[#C8557A] focus:ring-2 focus:ring-[#C8557A]/25"
+              />
+              <button
+                type="submit"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 px-3.5 py-1.5 rounded-full bg-[#46242E] text-[#FFF5F8] text-[11px] font-bold cursor-pointer"
+              >
+                Go
+              </button>
             </div>
-          </div>
+          </form>
         </div>
       </header>
 
-      {/* =========================================
-          MOBILE MENU OVERLAY & DRAWER
-          ========================================= */}
-      
-      {/* Dark Overlay Background */}
-      <div 
-        className={`fixed inset-0 z-50 bg-stone-900/40 backdrop-blur-sm transition-opacity duration-300 md:hidden ${isMobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"}`}
-        onClick={() => setIsMobileMenuOpen(false)}
+      {/* Mobile Slide-Out Hamburger Drawer */}
+      <MobileNavDrawer
+        open={isMobileMenuOpen}
+        user={currentUser}
+        isLoggedIn={isLoggedIn}
+        isLoggingOut={isLoggingOut}
+        cartCount={cartCount}
+        wishlistCount={wishlistCount}
+        onClose={() => setIsMobileMenuOpen(false)}
+        onSignOut={handleSignOut}
       />
-
-      {/* Slide-out Drawer */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-[85%] max-w-sm bg-white shadow-2xl transform transition-transform duration-300 ease-in-out md:hidden flex flex-col ${isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"}`}>
-        
-        {/* Drawer Header */}
-        <div className="flex items-center justify-between h-20 px-6 border-b border-stone-100">
-          <span className="text-2xl font-semibold tracking-tight text-rose-900" style={{ fontFamily: "'Dancing Script', cursive" }}>
-            PikaPika.
-          </span>
-          <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)} className="text-stone-400 hover:text-stone-900">
-            <X className="h-6 w-6" />
-          </Button>
-        </div>
-
-        {/* Drawer Links */}
-        <nav className="flex flex-col px-6 py-8 gap-6 flex-1 overflow-y-auto">
-          <Link to="/shop/home" className="flex items-center justify-between text-lg font-medium text-stone-800 hover:text-rose-600 transition-colors group">
-            Home
-            <ChevronRight className="h-4 w-4 text-stone-300 group-hover:text-rose-400 transition-colors" />
-          </Link>
-          <Link to="/shop/products" className="flex items-center justify-between text-lg font-medium text-stone-800 hover:text-rose-600 transition-colors group">
-            Products
-            <ChevronRight className="h-4 w-4 text-stone-300 group-hover:text-rose-400 transition-colors" />
-          </Link>
-          <Link to="/shop/collections" className="flex items-center justify-between text-lg font-medium text-stone-800 hover:text-rose-600 transition-colors group">
-            Collections
-            <ChevronRight className="h-4 w-4 text-stone-300 group-hover:text-rose-400 transition-colors" />
-          </Link>
-        </nav>
-
-        {/* Drawer Footer (Profile Access for Mobile) */}
-        <div className="p-6 border-t border-stone-100 bg-stone-50">
-          <Link to="/shop/profile" className="flex items-center gap-4 group">
-            <Avatar className="h-12 w-12 border-2 border-white shadow-sm transition-transform group-hover:scale-105">
-              <AvatarImage src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces" alt="@user" />
-              <AvatarFallback className="bg-rose-100 text-rose-900">US</AvatarFallback>
-            </Avatar>
-            <div className="flex flex-col">
-              <span className="text-sm font-medium text-stone-900">My Account</span>
-              <span className="text-xs text-stone-500 font-light">View profile & orders</span>
-            </div>
-          </Link>
-        </div>
-      </div>
     </>
   );
 };

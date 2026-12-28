@@ -1,187 +1,402 @@
-"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  Check,
+  Loader2,
+  Lock,
+  ShoppingBag,
+} from "lucide-react";
 
-import { useState } from "react";
-import { Trash2, MapPin, CreditCard, ChevronRight, Minus, Plus } from "lucide-react";
-import { Link } from "react-router-dom"; // Assuming you are using React Router
+import AbstractCuteBackground from "@/components/shop/AbstractCuteBackground";
+import AddressFormSheet from "@/components/shop/addresses/AddressFormSheet";
+import CheckoutAddressSection from "@/components/shop/checkout/CheckoutAddressSection";
+import CheckoutPaymentSection from "@/components/shop/checkout/CheckoutPaymentSection";
+import CheckoutOrderSummary from "@/components/shop/checkout/CheckoutOrderSummary";
+import OrderSuccessView from "@/components/shop/checkout/OrderSuccessView";
+import {
+  MOCK_ADDRESSES,
+  type AddressFormValues,
+  type AddressRecord,
+} from "@/components/shop/types/address";
+import {
+  calculateCartTotals,
+  MOCK_CART_ITEMS,
+} from "@/components/shop/types/cart";
+import {
+  COD_HANDLING_FEE,
+  COD_MAX_ORDER_VALUE,
+  EXPRESS_DELIVERY_FEE,
+  isValidCardExpiry,
+  isValidUpiId,
+  type CardPaymentState,
+  type DeliverySpeed,
+  type PaymentMethod,
+  type PlacedOrderSummary,
+  type UpiPaymentState,
+} from "@/components/shop/types/checkout";
+import { formatINR } from "@/components/shop/types/order";
+import { INITIAL_STORE_CREDIT, MOCK_COUPONS } from "@/components/shop/types/reward";
+
+interface CheckoutRouteState {
+  couponCode?: string | null;
+  useStoreCredit?: boolean;
+}
 
 const Checkout = () => {
-    const [showAddress, setShowAddress] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const routeState = (location.state as CheckoutRouteState | null) ?? null;
 
-    // Updated dummy data to match the aesthetic brand
-    const products = [
-        { 
-            name: "Floral Wrap Dress", 
-            color: "Soft Pink", 
-            price: 1999, 
-            quantity: 1, 
-            size: "S", 
-            image: "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446" 
-        },
-        { 
-            name: "Ribbed Knit Sweater", 
-            color: "Cream", 
-            price: 2499, 
-            quantity: 1, 
-            size: "M", 
-            image: "https://images.unsplash.com/photo-1434389678224-118df283d65b" 
-        },
-    ];
+  // Later: hydrate from RTK Query (`useGetCartQuery`, `useGetAddressesQuery`)
+  const items = useMemo(
+    () => MOCK_CART_ITEMS.filter((i) => i.stock > 0),
+    []
+  );
 
-    // Calculate totals
-    const subtotal = products.reduce((acc, item) => acc + (item.price * item.quantity), 0);
-    const shipping = subtotal > 3000 ? 0 : 150; // Free shipping over 3000
-    const tax = Math.round(subtotal * 0.05); // 5% tax
-    const total = subtotal + shipping + tax;
+  const [addresses, setAddresses] = useState<AddressRecord[]>(MOCK_ADDRESSES);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
+    () =>
+      MOCK_ADDRESSES.find((a) => a.isDefault)?.id ??
+      MOCK_ADDRESSES[0]?.id ??
+      null
+  );
+  const [addressSheetOpen, setAddressSheetOpen] = useState(false);
 
+  const [deliverySpeed, setDeliverySpeed] = useState<DeliverySpeed>("standard");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
+  const [upi, setUpi] = useState<UpiPaymentState>({ app: "gpay", vpa: "" });
+  const [card, setCard] = useState<CardPaymentState>({
+    number: "",
+    name: "",
+    expiry: "",
+    cvv: "",
+  });
+
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [isPlacing, setIsPlacing] = useState(false);
+  const [placedOrder, setPlacedOrder] = useState<PlacedOrderSummary | null>(
+    null
+  );
+
+  const appliedCoupon = useMemo(() => {
+    if (!routeState?.couponCode) return null;
     return (
-        <div className="min-h-screen bg-stone-50 font-sans font-light text-stone-800 py-4 md:py-4">
-            <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-                
-                {/* Header */}
-                <div className="mb-6">
-                    <h1 className="text-4xl md:text-5xl font-serif text-rose-900 mb-2">Shopping Bag</h1>
-                    <p className="text-stone-500">{products.length} items in your bag</p>
-                </div>
-
-                <div className="flex flex-col lg:flex-row gap-12 lg:gap-16">
-                    
-                    {/* LEFT COLUMN: Cart Items */}
-                    <div className="flex-1 flex flex-col gap-8">
-                        <div className="flex flex-col gap-6">
-                            {products.map((product, index) => (
-                                <div key={index} className="flex gap-4 md:gap-6 pb-6 border-b border-stone-200 group">
-                                    {/* Product Image */}
-                                    <div className="w-28 h-36 md:w-32 md:h-44 rounded-2xl overflow-hidden bg-stone-100 shrink-0">
-                                        <img 
-                                            className="w-full h-full object-cover" 
-                                            src={product.image} 
-                                            alt={product.name} 
-                                        />
-                                    </div>
-
-                                    {/* Product Details */}
-                                    <div className="flex flex-col flex-1 py-1">
-                                        <div className="flex justify-between items-start">
-                                            <div>
-                                                <h3 className="text-base md:text-lg font-medium text-stone-800">{product.name}</h3>
-                                                <p className="text-sm text-stone-500 mt-1">Color: {product.color} | Size: {product.size}</p>
-                                            </div>
-                                            <button className="text-stone-400 hover:text-rose-600 transition-colors p-2 -mr-2">
-                                                <Trash2 className="w-4 h-4 md:w-5 md:h-5" />
-                                            </button>
-                                        </div>
-
-                                        <div className="mt-auto flex items-end justify-between">
-                                            {/* Premium Quantity Selector */}
-                                            <div className="flex items-center gap-4 border border-stone-200 rounded-full px-3 py-1.5 bg-white">
-                                                <button className="text-stone-400 hover:text-rose-900 transition-colors">
-                                                    <Minus className="w-3 h-3" />
-                                                </button>
-                                                <span className="text-sm font-medium w-4 text-center">{product.quantity}</span>
-                                                <button className="text-stone-400 hover:text-rose-900 transition-colors">
-                                                    <Plus className="w-3 h-3" />
-                                                </button>
-                                            </div>
-                                            <p className="text-base md:text-lg font-medium text-stone-800">
-                                                ₹{(product.price * product.quantity).toLocaleString()}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        {/* Continue Shopping Link */}
-                        <Link to="/shop/home" className="inline-flex items-center gap-2 text-stone-500 hover:text-rose-900 transition-colors w-fit group text-sm font-medium">
-                            <svg width="15" height="11" viewBox="0 0 15 11" fill="none" xmlns="http://www.w3.org/2000/svg" className="transform group-hover:-translate-x-1 transition-transform">
-                                <path d="M14.09 5.5H1M6.143 10 1 5.5 6.143 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
-                            Continue Shopping
-                        </Link>
-                    </div>
-
-                    {/* RIGHT COLUMN: Order Summary (Sticky) */}
-                    <div className="w-full lg:w-[400px] xl:w-[420px] shrink-0">
-                        {/* Sticky container */}
-                        <div className="sticky top-28 bg-white p-6 md:p-8 rounded-3xl border border-stone-100 shadow-sm flex flex-col gap-8">
-                            <h2 className="text-2xl font-serif text-rose-900">Order Summary</h2>
-                            
-                            {/* Address & Payment UI */}
-                            <div className="flex flex-col gap-4">
-                                {/* Address Box */}
-                                <div className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 flex flex-col gap-2 relative">
-                                    <div className="flex justify-between items-center">
-                                        <div className="flex items-center gap-2 text-stone-800 font-medium text-sm">
-                                            <MapPin className="w-4 h-4 text-rose-500" />
-                                            Delivery Address
-                                        </div>
-                                        <button 
-                                            onClick={() => setShowAddress(!showAddress)} 
-                                            className="text-xs text-rose-600 font-medium hover:underline"
-                                        >
-                                            Change
-                                        </button>
-                                    </div>
-                                    <p className="text-sm text-stone-500 pl-6">123 Fashion Ave, NY 10001</p>
-                                </div>
-
-                                {/* Payment Method Box */}
-                                <div className="p-4 rounded-2xl border border-stone-200 bg-stone-50/50 flex flex-col gap-2 relative">
-                                    <div className="flex items-center gap-2 text-stone-800 font-medium text-sm">
-                                        <CreditCard className="w-4 h-4 text-rose-500" />
-                                        Payment Method
-                                    </div>
-                                    <select className="ml-6 mt-1 text-sm bg-transparent border-none text-stone-600 outline-none cursor-pointer p-0 focus:ring-0">
-                                        <option value="Card">Credit/Debit Card</option>
-                                        <option value="UPI">UPI / Netbanking</option>
-                                        <option value="COD">Cash on Delivery</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* Cost Breakdown */}
-                            <div className="flex flex-col gap-3 text-sm text-stone-500">
-                                <div className="flex justify-between">
-                                    <span>Subtotal</span>
-                                    <span className="text-stone-800">₹{subtotal.toLocaleString()}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span>Shipping</span>
-                                    {shipping === 0 ? (
-                                        <span className="text-emerald-600 font-medium">Free</span>
-                                    ) : (
-                                        <span className="text-stone-800">₹{shipping.toLocaleString()}</span>
-                                    )}
-                                </div>
-                                <div className="flex justify-between">
-                                    <span>Estimated Tax</span>
-                                    <span className="text-stone-800">₹{tax.toLocaleString()}</span>
-                                </div>
-                                
-                                <div className="h-[1px] w-full bg-stone-200 my-2"></div>
-                                
-                                <div className="flex justify-between items-center text-lg font-medium text-stone-800">
-                                    <span>Total</span>
-                                    <span>₹{total.toLocaleString()}</span>
-                                </div>
-                            </div>
-
-                            {/* Checkout Button */}
-                            <button className="w-full py-4 rounded-full bg-rose-900 text-white font-medium tracking-wide hover:bg-rose-800 transition-all shadow-sm hover:shadow-md flex justify-center items-center gap-2">
-                                Proceed to Checkout
-                                <ChevronRight className="w-4 h-4" />
-                            </button>
-                            
-                            <p className="text-xs text-center text-stone-400 -mt-3">
-                                Secure encrypted checkout
-                            </p>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
+      MOCK_COUPONS.find(
+        (c) =>
+          c.code.toUpperCase() === routeState.couponCode?.toUpperCase() &&
+          c.status !== "Used"
+      ) ?? null
     );
+  }, [routeState?.couponCode]);
+
+  const useStoreCredit = Boolean(routeState?.useStoreCredit);
+
+  const totals = useMemo(
+    () =>
+      calculateCartTotals(
+        items,
+        appliedCoupon,
+        useStoreCredit,
+        INITIAL_STORE_CREDIT
+      ),
+    [items, appliedCoupon, useStoreCredit]
+  );
+
+  const expressFee = deliverySpeed === "express" ? EXPRESS_DELIVERY_FEE : 0;
+  const preCodDue = totals.finalPayable + expressFee;
+  const codFee =
+    preCodDue > 0 && paymentMethod === "cod" ? COD_HANDLING_FEE : 0;
+  const finalAmountDue = preCodDue + codFee;
+
+  // Auto-switch off COD if order exceeds ₹5,000 cap
+  useEffect(() => {
+    if (paymentMethod === "cod" && totals.sellingTotal > COD_MAX_ORDER_VALUE) {
+      setPaymentMethod("upi");
+    }
+  }, [paymentMethod, totals.sellingTotal]);
+
+  const selectedAddress =
+    addresses.find((a) => a.id === selectedAddressId) ?? null;
+
+  const handleSaveNewAddress = (values: AddressFormValues) => {
+    // Wire RTK Query: createAddress(values)
+    const createdId = `addr-${Date.now()}`;
+    setAddresses((prev) => {
+      const shouldBeDefault = values.isDefault || prev.length === 0;
+      const cleared = shouldBeDefault
+        ? prev.map((a) => ({ ...a, isDefault: false }))
+        : prev;
+      return [
+        { ...values, id: createdId, isDefault: shouldBeDefault },
+        ...cleared,
+      ];
+    });
+    setSelectedAddressId(createdId);
+    setAddressSheetOpen(false);
+  };
+
+  const validateBeforeOrder = (): boolean => {
+    setPaymentError(null);
+
+    if (!selectedAddress) {
+      setPaymentError("Please select or add a delivery address to continue.");
+      return false;
+    }
+
+    if (finalAmountDue <= 0) return true;
+
+    if (paymentMethod === "upi") {
+      if (!isValidUpiId(upi.vpa)) {
+        setPaymentError("Enter a valid UPI ID (e.g. yourname@okaxis).");
+        return false;
+      }
+    }
+
+    if (paymentMethod === "card") {
+      const digits = card.number.replace(/\D/g, "");
+      if (digits.length < 15) {
+        setPaymentError("Enter a valid 16-digit debit or credit card number.");
+        return false;
+      }
+      if (card.name.trim().length < 2) {
+        setPaymentError("Enter the cardholder name as printed on the card.");
+        return false;
+      }
+      if (!isValidCardExpiry(card.expiry)) {
+        setPaymentError("Enter a valid future card expiry (MM/YY).");
+        return false;
+      }
+      if (card.cvv.length < 3) {
+        setPaymentError("Enter a valid 3 or 4 digit CVV.");
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handlePlaceOrder = async () => {
+    if (!validateBeforeOrder() || !selectedAddress) return;
+
+    setIsPlacing(true);
+    try {
+      // Wire RTK Query:
+      // const res = await createOrderMutation({
+      //   address_id: selectedAddress.id,
+      //   delivery_speed: deliverySpeed,
+      //   payment_method: finalAmountDue === 0 ? "store_credit" : paymentMethod,
+      //   coupon_code: appliedCoupon?.code,
+      //   use_store_credit: useStoreCredit,
+      // }).unwrap();
+      await new Promise((resolve) => setTimeout(resolve, 750));
+
+      const paymentLabel =
+        finalAmountDue === 0
+          ? "Store Credit"
+          : paymentMethod === "upi"
+          ? `UPI (${upi.vpa})`
+          : paymentMethod === "card"
+          ? `Card •••• ${card.number.replace(/\D/g, "").slice(-4)}`
+          : "Cash on Delivery";
+
+      setPlacedOrder({
+        orderId: `ORD-${Math.floor(9860 + Math.random() * 130)}`,
+        placedAt: new Date().toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        etaText:
+          deliverySpeed === "express"
+            ? "Arriving tomorrow by 8 PM"
+            : "Arriving in 2–4 business days",
+        paymentLabel,
+        totalPaid: finalAmountDue,
+        address: selectedAddress,
+        items,
+      });
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsPlacing(false);
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen w-full text-[#3E2329] font-['Quicksand',sans-serif] overflow-x-clip selection:bg-[#E79BB4] selection:text-[#3E2329]">
+      <style>{`
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      `}</style>
+
+      <AbstractCuteBackground />
+
+      {/* Warm Dusty-Rose Atmospheric Wash */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F9DFEA]/70 via-[#F5D2DF]/55 to-[#F1C5D5]/70"
+      />
+
+      <div className="relative z-10 max-w-6xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-7 pb-28 lg:pb-20 space-y-2.5 sm:space-y-5">
+        {/* ==================== COMPACT STICKY CHECKOUT HEADER ==================== */}
+        {!placedOrder && (
+          <header className="sticky top-2 z-30 rounded-2xl sm:rounded-[1.75rem] border border-[#E8B7C7] bg-[#FFF6F9]/95 backdrop-blur-md p-3 sm:p-5 shadow-[0_10px_28px_rgba(166,64,98,0.13)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => navigate("/shop/cart")}
+                  aria-label="Back to Shopping Bag"
+                  className="size-8 sm:size-9 rounded-full bg-[#F8DCE6] hover:bg-[#F2C7D7] border border-[#E2ADC0] flex items-center justify-center text-[#5C3640] shrink-0 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-2xl font-serif font-semibold text-[#3E2329] truncate">
+                    Secure Checkout
+                  </h1>
+                  <p className="hidden sm:block text-xs text-[#754E59]">
+                    Confirm delivery address & payment to place your order
+                  </p>
+                </div>
+              </div>
+
+              {/* Compact 3-Step Indicator */}
+              <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-bold shrink-0">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  <Check className="w-3 h-3" />
+                  Bag
+                </span>
+                <span className="text-[#C78EA1]">›</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#46242E] text-[#FFF5F8]">
+                  Pay
+                </span>
+                <span className="hidden sm:inline text-[#C78EA1]">›</span>
+                <span className="hidden sm:inline px-2 py-0.5 rounded-full bg-[#F8DCE6] text-[#8C6570]">
+                  Done
+                </span>
+              </div>
+            </div>
+          </header>
+        )}
+
+        {/* ==================== BODY: SUCCESS / EMPTY / CHECKOUT GRID ==================== */}
+        {placedOrder ? (
+          <div className="pt-2 sm:pt-4">
+            <OrderSuccessView order={placedOrder} />
+          </div>
+        ) : items.length === 0 ? (
+          <section className="rounded-2xl sm:rounded-[2rem] border border-[#E8B7C7] bg-[#FFF6F9]/95 p-8 sm:p-12 text-center shadow-sm space-y-3">
+            <ShoppingBag className="w-8 h-8 text-[#C8557A] mx-auto" />
+            <h2 className="text-lg font-serif font-semibold text-[#3E2329]">
+              Nothing to check out yet
+            </h2>
+            <Link
+              to="/shop"
+              className="inline-flex px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#B04064] text-white text-xs font-bold shadow-sm"
+            >
+              Explore Boutique
+            </Link>
+          </section>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 lg:gap-6 items-start">
+            {/* LEFT: Address + Payment Sections */}
+            <main className="lg:col-span-7 xl:col-span-8 space-y-2.5 sm:space-y-4">
+              <CheckoutAddressSection
+                addresses={addresses}
+                selectedAddressId={selectedAddressId}
+                deliverySpeed={deliverySpeed}
+                freeStandardShipping={totals.shippingFee === 0}
+                onSelectAddress={setSelectedAddressId}
+                onAddNewAddress={() => setAddressSheetOpen(true)}
+                onSelectSpeed={setDeliverySpeed}
+              />
+
+              <CheckoutPaymentSection
+                paymentMethod={paymentMethod}
+                payableAmount={finalAmountDue}
+                orderValueBeforeCredit={totals.sellingTotal}
+                upi={upi}
+                card={card}
+                paymentError={paymentError}
+                onChangeMethod={(m) => {
+                  setPaymentMethod(m);
+                  setPaymentError(null);
+                }}
+                onChangeUpi={(next) => {
+                  setUpi(next);
+                  if (paymentError) setPaymentError(null);
+                }}
+                onChangeCard={(next) => {
+                  setCard(next);
+                  if (paymentError) setPaymentError(null);
+                }}
+              />
+            </main>
+
+            {/* RIGHT: Sticky Order Summary */}
+            <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-28">
+              <CheckoutOrderSummary
+                items={items}
+                totals={totals}
+                appliedCoupon={appliedCoupon}
+                expressFee={expressFee}
+                codFee={codFee}
+                finalAmountDue={finalAmountDue}
+                isPlacing={isPlacing}
+                onPlaceOrder={handlePlaceOrder}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ==================== STICKY MOBILE / TABLET PAY DOCK ==================== */}
+      {!placedOrder && items.length > 0 && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E6B2C3] bg-[#FFF6F9]/95 backdrop-blur-md px-3.5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-10px_28px_rgba(148,52,85,0.16)]">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+            <a href="#checkout-summary" className="min-w-0">
+              <span className="block text-base sm:text-lg font-extrabold text-[#3E2329] leading-tight tabular-nums">
+                {formatINR(finalAmountDue)}
+              </span>
+              <span className="block text-[10px] font-bold text-[#9E385A] underline underline-offset-2">
+                View summary
+              </span>
+            </a>
+
+            <button
+              type="button"
+              disabled={isPlacing}
+              onClick={handlePlaceOrder}
+              className="flex-1 max-w-[240px] inline-flex items-center justify-center gap-1.5 py-2.5 sm:py-3 px-5 rounded-full bg-gradient-to-r from-[#CF5A7F] via-[#BF4A70] to-[#A63A5D] disabled:opacity-55 text-white text-xs sm:text-sm font-bold shadow-[0_8px_20px_rgba(182,66,104,0.38)] active:scale-[0.98] transition-all cursor-pointer"
+            >
+              {isPlacing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Placing...
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Place Order</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Reuses your existing AddressFormSheet */}
+      <AddressFormSheet
+        open={addressSheetOpen}
+        editingAddress={null}
+        forceDefault={addresses.length === 0}
+        onClose={() => setAddressSheetOpen(false)}
+        onSave={handleSaveNewAddress}
+      />
+    </div>
+  );
 };
 
 export default Checkout;

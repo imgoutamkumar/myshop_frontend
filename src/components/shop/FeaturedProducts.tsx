@@ -1,9 +1,21 @@
 // components/shop/FeaturedProducts.tsx
 import { Heart } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { SittingYarnBuddy, type YarnPalette } from "./SittingYarnBuddy";
 
-const dummyProducts = [
+export interface FeaturedProduct {
+  /** Supports static numeric IDs now and PostgreSQL UUID strings later */
+  id: string | number;
+  name: string;
+  tag: string;
+  price: string | number;
+  img: string;
+  /** Optional DB slug if you later prefer /shop/product/:slug */
+  slug?: string;
+}
+
+const dummyProducts: FeaturedProduct[] = [
   {
     id: 1,
     name: "Tennis Set",
@@ -37,17 +49,33 @@ const dummyProducts = [
 const PALETTES: YarnPalette[] = ["strawberry", "butter", "lavender", "peach"];
 const BUBBLES = ["cute pick ♡", "so soft~", "try me! ✦", "cozy vibes"];
 
-const FeaturedProducts = () => {
+interface FeaturedProductsProps {
+  /** Pass live products from RTK Query later; falls back to static data for now */
+  products?: FeaturedProduct[];
+  /** Matches your React Router product detail route prefix */
+  productBasePath?: string;
+  /** Optional callback to wire up wishlist API mutation later */
+  onToggleWishlist?: (productId: string | number, nextLiked: boolean) => void;
+}
+
+const formatPrice = (price: string | number) =>
+  typeof price === "number" ? `₹${price.toLocaleString("en-IN")}` : price;
+
+const FeaturedProducts = ({
+  products = dummyProducts,
+  productBasePath = "/shop/product",
+  onToggleWishlist,
+}: FeaturedProductsProps) => {
   const gridRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(true);
-  const [likedIds, setLikedIds] = useState<Record<number, boolean>>({});
+  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [sitterState, setSitterState] = useState<{
     cardIndex: number;
     palette: YarnPalette;
     bubble: string;
     position: "left" | "center";
   }>({
-    cardIndex: 1,
+    cardIndex: Math.min(1, Math.max(0, products.length - 1)),
     palette: "strawberry",
     bubble: "cute pick ♡",
     position: "left",
@@ -67,12 +95,12 @@ const FeaturedProducts = () => {
 
   // Randomly hop the sitting yarn buddy to another card every 8 seconds
   useEffect(() => {
-    if (!inView) return;
+    if (!inView || products.length <= 1) return;
     const interval = setInterval(() => {
       setSitterState((prev) => {
-        let nextIndex = Math.floor(Math.random() * dummyProducts.length);
+        let nextIndex = Math.floor(Math.random() * products.length);
         if (nextIndex === prev.cardIndex) {
-          nextIndex = (nextIndex + 1) % dummyProducts.length;
+          nextIndex = (nextIndex + 1) % products.length;
         }
         return {
           cardIndex: nextIndex,
@@ -84,11 +112,18 @@ const FeaturedProducts = () => {
     }, 8000);
 
     return () => clearInterval(interval);
-  }, [inView]);
+  }, [inView, products.length]);
 
-  const toggleLike = (id: number) => {
-    setLikedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleLike = (id: string | number) => {
+    const key = String(id);
+    setLikedIds((prev) => {
+      const nextLiked = !prev[key];
+      onToggleWishlist?.(id, nextLiked);
+      return { ...prev, [key]: nextLiked };
+    });
   };
+
+  if (!products.length) return null;
 
   return (
     /* pt-10 gives plenty of breathing room for the sitting yarn buddy on top */
@@ -96,13 +131,16 @@ const FeaturedProducts = () => {
       ref={gridRef}
       className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-7 pt-10"
     >
-      {dummyProducts.map((product, index) => {
+      {products.map((product, index) => {
         const isSittingHere = sitterState.cardIndex === index;
-        const isLiked = !!likedIds[product.id];
+        const isLiked = !!likedIds[String(product.id)];
+        const productUrl = `${productBasePath}/${encodeURIComponent(
+          String(product.id)
+        )}`;
 
         return (
-          <div key={product.id} className="group relative flex flex-col">
-            {/* Randomly Perched Dangling-Legs Yarn Character */}
+          <article key={product.id} className="group relative flex flex-col">
+            {/* Randomly Perched Dangling-Legs Yarn Character (outside link area) */}
             {isSittingHere && (
               <SittingYarnBuddy
                 key={`${sitterState.cardIndex}-${sitterState.palette}`}
@@ -113,9 +151,9 @@ const FeaturedProducts = () => {
               />
             )}
 
-            {/* Cute Korean Card Shell */}
-            <div className="flex flex-col bg-white/85 backdrop-blur-sm p-2.5 rounded-[1.75rem] border border-pink-100/90 shadow-[0_8px_24px_rgba(232,162,184,0.12)] hover:shadow-[0_14px_32px_rgba(232,162,184,0.24)] hover:-translate-y-1 transition-all duration-400 cursor-pointer">
-              {/* Image Container */}
+            {/* Cute Korean Card Shell (`relative` anchors the stretched Link overlay) */}
+            <div className="relative flex flex-col bg-white/85 backdrop-blur-sm p-2.5 rounded-[1.75rem] border border-pink-100/90 shadow-[0_8px_24px_rgba(232,162,184,0.12)] hover:shadow-[0_14px_32px_rgba(232,162,184,0.24)] hover:-translate-y-1 focus-within:ring-2 focus-within:ring-[#E89EB5] transition-all duration-400">
+              {/* Image Container (no z-index here so z-20 buttons stay above the z-10 stretched link) */}
               <div className="relative w-full aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-[#FFF2F6]">
                 <img
                   src={product.img}
@@ -126,19 +164,24 @@ const FeaturedProducts = () => {
                 />
 
                 {/* Mini Tag */}
-                <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/90 backdrop-blur-sm border border-pink-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#C46B88]">
+                <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-white/90 backdrop-blur-sm border border-pink-100 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-[#C46B88]">
                   ✿ {product.tag}
                 </span>
 
-                {/* Heart Wishlist Toggle */}
+                {/* Heart Wishlist Toggle — z-20 keeps it cleanly above the stretched card Link */}
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleLike(product.id);
                   }}
-                  aria-label="Toggle wishlist"
-                  className="absolute top-2.5 right-2.5 size-8 rounded-full bg-white/90 backdrop-blur-sm border border-pink-100 flex items-center justify-center shadow-sm hover:scale-110 active:scale-90 transition-transform cursor-pointer"
+                  aria-label={
+                    isLiked
+                      ? `Remove ${product.name} from wishlist`
+                      : `Add ${product.name} to wishlist`
+                  }
+                  aria-pressed={isLiked}
+                  className="absolute top-2.5 right-2.5 z-20 size-8 rounded-full bg-white/90 backdrop-blur-sm border border-pink-100 flex items-center justify-center shadow-sm hover:scale-110 active:scale-90 transition-transform cursor-pointer"
                 >
                   <Heart
                     className={`size-3.5 transition-colors ${
@@ -154,18 +197,28 @@ const FeaturedProducts = () => {
               <div className="flex items-center justify-between px-1.5 pt-3 pb-1">
                 <div className="min-w-0">
                   <h4 className="text-[#543D3F] text-sm font-semibold truncate group-hover:text-[#C96484] transition-colors">
-                    {product.name}
+                    {/* Stretched Link covers the entire card shell without wrapping interactive buttons */}
+                    <Link
+                      to={productUrl}
+                      state={{ product }}
+                      className="focus:outline-none after:content-[''] after:absolute after:inset-0 after:z-10 after:rounded-[1.75rem]"
+                    >
+                      {product.name}
+                    </Link>
                   </h4>
                   <p className="text-[#9E7B82] text-xs sm:text-sm font-medium mt-0.5">
-                    {product.price}
+                    {formatPrice(product.price)}
                   </p>
                 </div>
-                <span className="shrink-0 size-7 rounded-full bg-[#FFF0F5] text-[#D17391] flex items-center justify-center text-xs font-semibold group-hover:bg-[#E89EB5] group-hover:text-white transition-colors">
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 size-7 rounded-full bg-[#FFF0F5] text-[#D17391] flex items-center justify-center text-xs font-semibold group-hover:bg-[#E89EB5] group-hover:text-white transition-colors"
+                >
                   ♡
                 </span>
               </div>
             </div>
-          </div>
+          </article>
         );
       })}
     </div>
