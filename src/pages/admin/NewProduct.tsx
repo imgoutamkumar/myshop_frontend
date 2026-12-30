@@ -52,14 +52,13 @@ const NewProduct = () => {
   const { data: brands, isLoading: isBrandLoading } = useGetBrandsQuery();
 
   const brandOptions = useMemo(
-    () =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      brands?.data?.map((brand: any) => ({
-        value: brand?.ID,
-        label: brand?.Name,
-      })) || [],
-    [brands?.data]
-  );
+  () =>
+    brands?.data?.map((brand) => ({
+      value: brand.id,
+      label: brand.name,
+    })) ?? [],
+  [brands?.data]
+);
 
   const categoryTree = useMemo(
     () => buildTree(categories?.data),
