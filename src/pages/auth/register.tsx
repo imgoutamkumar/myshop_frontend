@@ -116,7 +116,7 @@ const Register = () => {
     try {
       await registerUser({
         username: values.username,
-        full_name: values.fullname,
+        fullname: values.fullname,
         gender: values.gender,
         email: values.email,
         password: values.password,

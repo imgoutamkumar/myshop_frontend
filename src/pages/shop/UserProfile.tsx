@@ -225,7 +225,7 @@ const UserProfile = () => {
   const baseUser: ProfileUser = useMemo(
     () =>
       (profileResponse as ProfileUser | undefined) ?? {
-        full_name: "Boutique Member",
+        fullname: "Boutique Member",
         username: "member",
         email: "member@example.com",
       },
@@ -242,18 +242,18 @@ const UserProfile = () => {
   );
 
   const [formState, setFormState] = useState({
-    full_name: "",
+    fullname: "",
     phone: "",
     gender: "female",
   });
 
   useEffect(() => {
     setFormState({
-      full_name: user.full_name ?? "",
+      fullname: user.fullname ?? "",
       phone: user.phone ?? "",
       gender: user.gender ?? "female",
     });
-  }, [user.full_name, user.phone, user.gender]);
+  }, [user.fullname, user.phone, user.gender]);
 
   useEffect(() => {
     return () => {
@@ -278,11 +278,11 @@ const UserProfile = () => {
 
   const handleSaveDetails = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formState.full_name.trim()) return;
+    if (!formState.fullname.trim()) return;
     // Connect your updateUserProfile mutation here
     setOverrides((prev) => ({
       ...prev,
-      full_name: formState.full_name.trim(),
+      fullname: formState.fullname.trim(),
       phone: formState.phone.trim(),
       gender: formState.gender,
     }));
@@ -413,9 +413,9 @@ const UserProfile = () => {
               <div className="flex items-center sm:items-end gap-3 sm:gap-4 min-w-0 flex-1">
                 <div className="relative shrink-0">
                   <Avatar className="size-14 sm:size-24 border-2 sm:border-4 border-[#FFF6F9] ring-2 ring-[#E4AEBF] shadow-md">
-                    <AvatarImage src={user.avatar} alt={user.full_name} />
+                    <AvatarImage src={user.avatar} alt={user.fullname} />
                     <AvatarFallback className="bg-gradient-to-br from-[#F7D7E3] to-[#E5A7BC] text-[#46242E] text-base sm:text-2xl font-serif font-semibold">
-                      {getInitials(user.full_name) || (
+                      {getInitials(user.fullname) || (
                         <UserIcon className="w-6 h-6 text-[#9E385A]" />
                       )}
                     </AvatarFallback>
@@ -440,7 +440,7 @@ const UserProfile = () => {
                 <div className="min-w-0 flex-1 sm:pb-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h1 className="text-base sm:text-2xl font-serif font-semibold text-[#3E2329] truncate leading-tight">
-                      {user.full_name}
+                      {user.fullname}
                     </h1>
                     {user.username && (
                       <span className="hidden sm:inline text-xs font-semibold text-[#9E385A]">
@@ -531,9 +531,9 @@ const UserProfile = () => {
                   <input
                     type="text"
                     required
-                    value={formState.full_name}
+                    value={formState.fullname}
                     onChange={(e) =>
-                      setFormState((s) => ({ ...s, full_name: e.target.value }))
+                      setFormState((s) => ({ ...s, fullname: e.target.value }))
                     }
                     className="w-full h-10 rounded-xl border border-[#E2ADC0] bg-white px-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#C8557A]/35"
                   />
@@ -601,7 +601,7 @@ const UserProfile = () => {
             ) : (
               <div className="divide-y divide-[#EBC1CF]/70">
                 {[
-                  { icon: UserIcon, label: "Name", value: user.full_name },
+                  { icon: UserIcon, label: "Name", value: user.fullname },
                   {
                     icon: Sparkles,
                     label: "Username",

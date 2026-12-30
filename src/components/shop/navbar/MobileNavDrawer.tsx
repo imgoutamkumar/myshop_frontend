@@ -21,7 +21,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export interface NavbarUser {
-  full_name?: string;
+  fullname?: string;
   email?: string;
   avatar?: string;
 }
@@ -162,16 +162,16 @@ const MobileNavDrawer = ({
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Avatar className="size-10 border-2 border-[#FFE6EE]/80 shadow-sm shrink-0">
-                  <AvatarImage src={user?.avatar} alt={user?.full_name || "User"} />
+                  <AvatarImage src={user?.avatar} alt={user?.fullname || "User"} />
                   <AvatarFallback className="bg-[#F8D7E3] text-[#46242E] text-xs font-bold">
-                    {getInitials(user?.full_name) || (
+                    {getInitials(user?.fullname) || (
                       <UserIcon className="w-4 h-4 text-[#9E385A]" />
                     )}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[#FFF8FA] truncate">
-                    {user?.full_name || "My Account"}
+                    {user?.fullname || "My Account"}
                   </p>
                   <p className="text-[10px] text-[#FFE6EE]/80 truncate">
                     {user?.email || "View profile & orders"}

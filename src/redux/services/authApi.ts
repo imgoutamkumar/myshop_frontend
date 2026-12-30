@@ -38,7 +38,7 @@ export type LoginResponse = ApiResponse<LoginData>
 
 export type RegisterRequest = {
   username: string
-  full_name: string // Change to `fullname` only if your Go struct expects `json:"fullname"`
+  fullname: string // Change to `fullname` only if your Go struct expects `json:"fullname"`
   email: string
   password: string
   gender?: string

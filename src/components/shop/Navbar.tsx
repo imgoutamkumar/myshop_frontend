@@ -282,16 +282,16 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
                 <Avatar className="size-8 sm:size-8 border border-[#E5B2C3]">
                   <AvatarImage
                     src={currentUser?.avatar}
-                    alt={currentUser?.full_name || "Profile"}
+                    alt={currentUser?.fullname || "Profile"}
                   />
                   <AvatarFallback className="bg-gradient-to-br from-[#F7D7E3] to-[#E5A7BC] text-[#46242E] text-[11px] font-bold">
-                    {getInitials(currentUser?.full_name) || (
+                    {getInitials(currentUser?.fullname) || (
                       <UserIcon className="w-3.5 h-3.5 text-[#9E385A]" />
                     )}
                   </AvatarFallback>
                 </Avatar>
                 <span className="hidden sm:inline max-w-[90px] truncate text-xs font-bold text-[#3E2329]">
-                  {currentUser?.full_name?.split(" ")[0] || "Account"}
+                  {currentUser?.fullname?.split(" ")[0] || "Account"}
                 </span>
               </Link>
             ) : (
