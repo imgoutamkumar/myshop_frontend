@@ -1,7 +1,7 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, "") || "http://localhost:8080";
+  import.meta.env.VITE_API_URL?.replace(/\/+$/, "") || "https://golang-fashion-backend.onrender.com";
 
 export interface ApiEnvelope<T> {
   status?: boolean;
