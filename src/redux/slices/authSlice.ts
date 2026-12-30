@@ -10,7 +10,7 @@ export interface User {
   username: string
   email: string
   role: string
-  full_name: string
+  fullname: string
   gender: string
   created_at: string
   phone?: string
