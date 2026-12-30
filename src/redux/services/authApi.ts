@@ -130,6 +130,24 @@ export const authApi = createApi({
       },
     }),
 
+    verifyEmailOtp: builder.mutation<
+      { message: string; email_verified?: boolean },
+      { email: string; otp: string }>({
+        query: (body) => ({
+          url: "/auth/verify-email-otp",
+          method: "POST",
+          body,
+        }),
+      }),
+
+    resendEmailOtp: builder.mutation<{ message: string }, { email: string }>({
+      query: (body) => ({
+        url: "/auth/resend-email-otp",
+        method: "POST",
+        body,
+      }),
+    }),
+
     logout: builder.mutation<void, void>({
       query: () => ({
         url: '/logout',
@@ -175,4 +193,6 @@ export const {
   useLazyGetUserQuery,
   useGetUserProfileQuery,
   useLazyGetUserProfileQuery,
+  useVerifyEmailOtpMutation,
+  useResendEmailOtpMutation,
 } = authApi

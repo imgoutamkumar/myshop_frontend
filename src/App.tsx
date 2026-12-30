@@ -24,6 +24,8 @@ import Cart from './pages/shop/Cart'
 
 function App() {
 
+  const VerifyEmail = React.lazy(() => import("@/pages/auth/VerifyEmail"));
+
   const OrdersPage = React.lazy(() => import("@/pages/shop/Orders"));
   const ReturnsPage = React.lazy(() => import("@/pages/shop/Returns"));
   const WishlistPage = React.lazy(() => import("@/pages/shop/Wishlist"));
@@ -32,6 +34,16 @@ function App() {
   const RewardsPage = React.lazy(() => import("@/pages/shop/Rewards"));
   // const SettingsPage = React.lazy(() => import("@/pages/shop/Settings"));
   const SupportPage = React.lazy(() => import("@/pages/shop/Support"));
+
+  const AdminProducts = React.lazy(() => import("@/pages/admin/AdminProducts"));
+  const AdminOrders = React.lazy(() => import("@/pages/admin/AdminOrders"));
+  const AdminReturns = React.lazy(() => import("@/pages/admin/AdminReturns"));
+  const AdminWarehouses = React.lazy(() => import("@/pages/admin/AdminWarehouses"));
+  const AdminCustomers = React.lazy(() => import("@/pages/admin/AdminCustomers"));
+  const AdminCoupons = React.lazy(() => import("@/pages/admin/AdminCoupons"));
+  const AdminBanners = React.lazy(() => import("@/pages/admin/AdminBanners"));
+  const AdminSupport = React.lazy(() => import("@/pages/admin/AdminSupport"));
+  const AdminSettings = React.lazy(() => import("@/pages/admin/AdminSettings"));
 
   return (
     <Routes>
@@ -50,6 +62,7 @@ function App() {
       <Route path='/auth' element={<AuthLayout />} >
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="verify-email" element={<VerifyEmail />} />
       </Route>
 
       <Route element={<RoleGuard allowedRoles={["user"]} />}>
@@ -63,7 +76,6 @@ function App() {
           <Route path="product/:productId" element={<ProductDetails />} />
           <Route path="checkout" element={<Checkout />} />
           <Route path="profile" element={<UserProfile />} />
-
           <Route path="orders" element={<OrdersPage />} />
           <Route path="returns" element={<ReturnsPage />} />
           <Route path="wishlist" element={<WishlistPage />} />
@@ -74,12 +86,23 @@ function App() {
           <Route path="support" element={<SupportPage />} />
         </Route>
       </Route>
+
       <Route element={<RoleGuard allowedRoles={["admin"]} />}>
         <Route path='/admin' element={<AdminLayout />} >
+
           <Route path='dashboard' element={<AdminDashboard />} />
           <Route path='profile/:id' element={<Profile />} />
-          <Route path="products" element={<Products />} />
+          <Route path="products" element={<AdminProducts />} />
           <Route path="product/new" element={<NewProduct />} />
+          <Route path="products/new" element={<NewProduct />} />
+          <Route path="orders" element={<AdminOrders />} />
+          <Route path="returns" element={<AdminReturns />} />
+          <Route path="warehouses" element={<AdminWarehouses />} />
+          <Route path="customers" element={<AdminCustomers />} />
+          <Route path="coupons" element={<AdminCoupons />} />
+          <Route path="banners" element={<AdminBanners />} />
+          <Route path="support" element={<AdminSupport />} />
+          <Route path="settings" element={<AdminSettings />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

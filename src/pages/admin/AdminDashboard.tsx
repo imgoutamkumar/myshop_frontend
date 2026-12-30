@@ -262,7 +262,7 @@ const AdminDashboard = () => {
               </button>
 
               <Link
-                to="/admin/products/new"
+                to="/admin/product/new"
                 className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#CF5A7F] via-[#BF4A70] to-[#A63A5D] hover:from-[#BF4B70] hover:to-[#922F50] text-white text-[11px] sm:text-xs font-bold shadow-sm transition-all"
               >
                 <Plus className="w-3.5 h-3.5" />

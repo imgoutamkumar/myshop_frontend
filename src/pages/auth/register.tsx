@@ -12,6 +12,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  MailCheck,
   ShieldCheck,
   Sparkles,
   User,
@@ -48,11 +49,39 @@ const registerFormSchema = z
 
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
+interface RegisterApiError {
+  status?: number;
+  data?: {
+    code?: string;
+    message?: string;
+    error?: string;
+    email_verified?: boolean;
+    requires_verification?: boolean;
+  };
+}
+
+function isUnverifiedAccountError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const apiErr = error as RegisterApiError;
+  const code = apiErr.data?.code?.toUpperCase() ?? "";
+  const msg = (
+    apiErr.data?.message ||
+    apiErr.data?.error ||
+    ""
+  ).toLowerCase();
+
+  return (
+    apiErr.data?.email_verified === false ||
+    apiErr.data?.requires_verification === true ||
+    code === "EMAIL_NOT_VERIFIED" ||
+    msg.includes("email not verified") ||
+    msg.includes("verify your email")
+  );
+}
+
 function getErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "data" in error) {
-    const errData = (
-      error as { data?: { message?: string; error?: string } }
-    ).data;
+    const errData = (error as RegisterApiError).data;
     if (errData?.message) return errData.message;
     if (errData?.error) return errData.error;
   }
@@ -112,34 +141,62 @@ const Register = () => {
 
   const onRegisterFormSubmit = async (values: RegisterFormValues) => {
     setApiError(null);
+    const cleanEmail = values.email.trim();
 
     try {
       await registerUser({
         username: values.username,
         fullname: values.fullname,
         gender: values.gender,
-        email: values.email,
+        email: cleanEmail,
         password: values.password,
       }).unwrap();
 
       form.reset();
-      navigate("/auth/login", { replace: true, state: { registered: true } });
+      navigate(
+        `/auth/verify-email?email=${encodeURIComponent(cleanEmail)}`,
+        {
+          replace: true,
+          state: {
+            email: cleanEmail,
+            from: "register",
+            notice:
+              "Account created! Enter the 6-digit OTP sent to your Gmail.",
+          },
+        }
+      );
     } catch (error) {
+      if (isUnverifiedAccountError(error)) {
+        navigate(
+          `/auth/verify-email?email=${encodeURIComponent(cleanEmail)}`,
+          {
+            replace: true,
+            state: {
+              email: cleanEmail,
+              from: "register",
+              notice:
+                "This Gmail is registered but unverified. Enter the 6-digit OTP to activate your account.",
+            },
+          }
+        );
+        return;
+      }
+
       setApiError(getErrorMessage(error));
     }
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-[2.25rem] border border-[#E3ACBF] bg-[#FFF6F9]/95 shadow-[0_24px_60px_rgba(116,32,62,0.22)] ring-1 ring-white/80 backdrop-blur-xl">
+    <div className="relative w-full overflow-hidden rounded-[2rem] sm:rounded-[2.25rem] border border-[#E3ACBF] bg-[#FFF6F9]/95 shadow-[0_24px_60px_rgba(116,32,62,0.22)] ring-1 ring-white/80 backdrop-blur-xl">
       {/* Top Berry-Rose Couture Accent Ribbon */}
       <div
         aria-hidden="true"
         className="h-1.5 w-full bg-gradient-to-r from-[#7D2444] via-[#B8436A] to-[#E07A9E]"
       />
 
-      <div className="p-6 sm:p-9">
+      <div className="p-5 sm:p-8">
         {/* Segmented Auth Mode Switcher */}
-        <div className="mb-6 grid grid-cols-2 rounded-full border border-[#E6B5C6] bg-[#F8DCE6]/85 p-1 shadow-inner">
+        <div className="mb-5 grid grid-cols-2 rounded-full border border-[#E6B5C6] bg-[#F8DCE6]/85 p-1 shadow-inner">
           <Link
             to="/auth/login"
             className="flex items-center justify-center rounded-full py-2 text-xs font-semibold tracking-wide text-[#754A57] transition-colors hover:text-[#3E2329]"
@@ -152,28 +209,28 @@ const Register = () => {
         </div>
 
         {/* Header */}
-        <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#E5AEC0] bg-[#FAE1EA] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9E3558]">
+        <div className="mb-5 flex flex-col items-center text-center">
+          <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-[#E5AEC0] bg-[#FAE1EA] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#9E3558]">
             <Sparkles className="h-3 w-3 text-[#C8557A]" />
             Join The Atelier
           </div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#3B1E26] sm:text-[2rem]">
+          <h1 className="font-serif text-2xl sm:text-[2rem] font-semibold tracking-tight text-[#3B1E26]">
             Create Your Account
           </h1>
-          <p className="mt-1.5 text-sm font-medium text-[#75505B]">
-            Save favorites and enjoy effortless boutique checkout
+          <p className="mt-1 text-xs sm:text-sm font-medium text-[#75505B]">
+            Verify your Gmail with a quick 6-digit OTP to get started
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit(onRegisterFormSubmit)}
           noValidate
-          className="flex flex-col gap-4"
+          className="flex flex-col gap-3.5 sm:gap-4"
         >
           {apiError && (
             <div
               role="alert"
-              className="flex items-center gap-2.5 rounded-2xl border border-[#DC819E] bg-[#FCE2EB] px-3.5 py-3 text-xs font-semibold text-[#962247] shadow-xs sm:text-sm"
+              className="flex items-center gap-2.5 rounded-2xl border border-[#DC819E] bg-[#FCE2EB] px-3.5 py-2.5 text-xs font-semibold text-[#962247] shadow-xs sm:text-sm"
             >
               <AlertCircle className="h-4 w-4 shrink-0 text-[#B8305B]" />
               <span>{apiError}</span>
@@ -181,7 +238,7 @@ const Register = () => {
           )}
 
           {/* Username & Full Name */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
             <div className="flex flex-col gap-1.5">
               <Label
                 htmlFor="username"
@@ -251,13 +308,13 @@ const Register = () => {
             </div>
           </div>
 
-          {/* Email */}
+          {/* Email / Gmail */}
           <div className="flex flex-col gap-1.5">
             <Label
               htmlFor="email"
               className="ml-1 text-[11px] font-bold uppercase tracking-wider text-[#6E4450]"
             >
-              Email Address
+              Email / Gmail Address
             </Label>
             <div className="group relative">
               <Mail
@@ -270,7 +327,7 @@ const Register = () => {
                 autoComplete="email"
                 disabled={isLoading}
                 aria-invalid={!!errors.email}
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 className={`h-11 rounded-2xl border bg-white/90 pl-10 pr-4 text-sm font-medium text-[#3B1E26] placeholder:text-[#AD8692] shadow-xs transition-all focus-visible:ring-2 ${
                   errors.email
                     ? "border-[#C93B66] focus-visible:border-[#C93B66] focus-visible:ring-[#C93B66]/25"
@@ -279,9 +336,14 @@ const Register = () => {
                 {...register("email")}
               />
             </div>
-            {errors.email && (
+            {errors.email ? (
               <span className="ml-1 text-xs font-semibold text-[#B8305B]">
                 {errors.email.message}
+              </span>
+            ) : (
+              <span className="ml-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#8C5B6A]">
+                <MailCheck className="h-3 w-3 text-[#B54368]" />
+                We&apos;ll send a 6-digit verification OTP to this inbox
               </span>
             )}
           </div>
@@ -331,7 +393,7 @@ const Register = () => {
           </div>
 
           {/* Password & Confirm Password */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
             <div className="flex flex-col gap-1.5">
               <Label
                 htmlFor="password"
@@ -455,16 +517,16 @@ const Register = () => {
           <Button
             type="submit"
             disabled={isLoading}
-            className="group mt-2 h-12 w-full rounded-full bg-gradient-to-r from-[#CF567D] via-[#B53F66] to-[#8F2A4C] text-sm font-bold tracking-wide text-white shadow-[0_12px_28px_rgba(162,48,86,0.4)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(162,48,86,0.5)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+            className="group mt-1.5 h-12 w-full rounded-full bg-gradient-to-r from-[#CF567D] via-[#B53F66] to-[#8F2A4C] text-sm font-bold tracking-wide text-white shadow-[0_12px_28px_rgba(162,48,86,0.4)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(162,48,86,0.5)] active:scale-[0.98] disabled:opacity-60 cursor-pointer"
           >
             {isLoading ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating your account...
+                Sending Verification OTP...
               </>
             ) : (
               <span className="inline-flex items-center gap-2">
-                Create Account
+                Create Account &amp; Verify Email
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </span>
             )}
@@ -472,8 +534,8 @@ const Register = () => {
         </form>
 
         {/* Stitched Divider + Footer Link */}
-        <div className="mt-6 border-t border-dashed border-[#E3B0C1] pt-5 text-center">
-          <p className="text-sm font-medium text-[#75505B]">
+        <div className="mt-5 border-t border-dashed border-[#E3B0C1] pt-4 text-center">
+          <p className="text-xs sm:text-sm font-medium text-[#75505B]">
             Already have an account?{" "}
             <Link
               to="/auth/login"
