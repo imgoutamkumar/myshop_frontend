@@ -7,7 +7,7 @@ export type ReturnStatus =
 
 export type RefundMethod =
   | "Original Payment Method"
-  | "PikaPika Store Credit";
+  | "Store Credit";
 
 export interface ReturnCheckpoint {
   id: string;
@@ -152,7 +152,7 @@ export const MOCK_RETURNS: ReturnRecord[] = [
     reason: "Size or fit issue",
     requestedAt: "18 Dec 2026",
     refundAmount: 1499,
-    refundMethod: "PikaPika Store Credit",
+    refundMethod: "Store Credit",
     status: "Refunded",
     pickupAgent: "PikaExpress Reverse Pickup",
     pickupAddress: "Flat 302, Rose Garden Residency, Main Road, Ranchi 834001",

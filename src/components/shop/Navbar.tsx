@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
+  Bell,
+  CheckCheck,
   Heart,
   LogIn,
   Menu,
@@ -13,15 +15,35 @@ import {
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useLogoutMutation } from "@/redux/services/authApi";
+import { baseApi } from "@/redux/services/baseApi";
+import { useGetCartQuery } from "@/redux/services/cartApi";
+import { useGetWishlistQuery } from "@/redux/services/wishlistApi";
+import {
+  useGetMyNotificationsQuery,
+  useMarkNotificationsReadMutation,
+} from "@/redux/services/ordersApi";
 import { logout as logoutAction } from "@/redux/slices/authSlice";
 import MobileNavDrawer, {
   type NavbarUser,
 } from "./navbar/MobileNavDrawer";
 
 interface NavbarProps {
-  /** Pass live counts once cartApi / wishlistApi are wired */
+  /** Optional overrides; defaults to live RTK Query counts when signed in */
   cartCount?: number;
   wishlistCount?: number;
+}
+
+interface NotificationItem {
+  ID?: string;
+  id?: string;
+  Title?: string;
+  title?: string;
+  Message?: string;
+  message?: string;
+  IsRead?: boolean;
+  is_read?: boolean;
+  CreatedAt?: string;
+  created_at?: string;
 }
 
 const DESKTOP_LINKS = [
@@ -41,11 +63,15 @@ const getInitials = (name?: string) => {
     .toUpperCase();
 };
 
-const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
+const Navbar = ({
+  cartCount: cartCountProp,
+  wishlistCount: wishlistCountProp,
+}: NavbarProps) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const location = useLocation();
   const mobileSearchRef = useRef<HTMLInputElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
   const auth = useSelector(
     (state: { auth?: { token?: string | null; user?: NavbarUser | null } }) =>
@@ -54,10 +80,30 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
   const isLoggedIn = Boolean(auth?.token);
   const currentUser = auth?.user ?? null;
 
+  // Live RTK Query badges (skipped automatically for guests)
+  const { data: cartData } = useGetCartQuery(undefined, { skip: !isLoggedIn });
+  const { data: wishlistData } = useGetWishlistQuery(undefined, {
+    skip: !isLoggedIn,
+  });
+  const { data: notifData } = useGetMyNotificationsQuery(undefined, {
+    skip: !isLoggedIn,
+    pollingInterval: 60000,
+  });
+
+  const [markNotificationsRead, { isLoading: isMarkingRead }] =
+    useMarkNotificationsReadMutation();
   const [logoutMutation, { isLoading: isLoggingOut }] = useLogoutMutation();
+
+  const cartCount =
+    cartCountProp ?? (isLoggedIn ? cartData?.summary?.total_items ?? 0 : 0);
+  const wishlistCount =
+    wishlistCountProp ?? (isLoggedIn ? wishlistData?.total ?? 0 : 0);
+  const notifications: NotificationItem[] = notifData?.notifications ?? [];
+  const unreadCount = isLoggedIn ? notifData?.unread_count ?? 0 : 0;
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -65,6 +111,7 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
   useEffect(() => {
     setIsMobileMenuOpen(false);
     setIsSearchOpen(false);
+    setIsNotifOpen(false);
   }, [location.pathname]);
 
   // Subtle shadow depth on scroll
@@ -80,6 +127,21 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
       mobileSearchRef.current?.focus();
     }
   }, [isSearchOpen]);
+
+  // Close notifications dropdown on outside click
+  useEffect(() => {
+    if (!isNotifOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        notifRef.current &&
+        !notifRef.current.contains(event.target as Node)
+      ) {
+        setIsNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isNotifOpen]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,9 +161,34 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
       // Clear local session even if backend token expired
     } finally {
       dispatch(logoutAction());
+      dispatch(baseApi.util.resetApiState());
       setIsMobileMenuOpen(false);
+      setIsNotifOpen(false);
       navigate("/auth/login", { replace: true });
     }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0 || isMarkingRead) return;
+    try {
+      await markNotificationsRead().unwrap();
+    } catch {
+      // Ignore transient network errors
+    }
+  };
+
+  const handleNotifClick = async (item: NotificationItem) => {
+    const id = item.ID ?? item.id;
+    const isRead = Boolean(item.IsRead ?? item.is_read);
+    if (id && !isRead) {
+      try {
+        await markNotificationsRead(id).unwrap();
+      } catch {
+        // Continue navigation even if mark-read fails
+      }
+    }
+    setIsNotifOpen(false);
+    navigate("/shop/orders");
   };
 
   const isRouteActive = (to: string) =>
@@ -126,7 +213,6 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
         <div className="mx-auto flex h-14 sm:h-16 lg:h-[72px] max-w-[1440px] items-center justify-between gap-2 sm:gap-4 px-2.5 sm:px-6 lg:px-8">
           {/* LEFT: Hamburger + Brand + Desktop Links */}
           <div className="flex items-center gap-2 sm:gap-3 lg:gap-8 min-w-0">
-            {/* Mobile Hamburger Trigger */}
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
@@ -137,7 +223,6 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
               <Menu className="h-4.5 w-4.5" />
             </button>
 
-            {/* Brand Mark */}
             <Link
               to="/shop/home"
               className="group flex items-center gap-1.5 shrink-0 focus:outline-none"
@@ -152,11 +237,10 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
                 PikaPika.
               </span>
               <span className="hidden xl:inline-flex items-center rounded-full border border-[#E5AEC0] bg-[#FAE1EA] px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-[#9E385A]">
-                ✿ atelier
+                ✿ crochet
               </span>
             </Link>
 
-            {/* Desktop Pill Navigation */}
             <nav
               aria-label="Primary navigation"
               className="hidden md:flex items-center gap-1 rounded-full bg-[#FAE6EE]/80 border border-[#E8B8C8]/80 p-1"
@@ -193,8 +277,8 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cozy knits, dresses, kurtis..."
-              aria-label="Search boutique products"
+              placeholder="Search crochet bags, plushies, flowers, tops..."
+              aria-label="Search crochet products"
               className="w-full h-10 pl-10 pr-9 rounded-full bg-[#FFF9FB] border border-[#E3B0C1] text-xs xl:text-sm font-medium text-[#3E2329] placeholder:text-[#A47D88] shadow-xs focus:bg-white focus:outline-none focus:border-[#C8557A] focus:ring-2 focus:ring-[#C8557A]/25 transition-all"
             />
             {searchQuery && (
@@ -209,7 +293,7 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
             )}
           </form>
 
-          {/* RIGHT: Action Icons & Profile */}
+          {/* RIGHT: Action Icons, Notifications & Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Mobile / Tablet Search Toggle */}
             <button
@@ -229,6 +313,101 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
                 <Search className="h-4 w-4" />
               )}
             </button>
+
+            {/* In-App Notifications Bell (Logged-In Users) */}
+            {isLoggedIn && (
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsNotifOpen((prev) => !prev)}
+                  aria-label="Order notifications"
+                  aria-expanded={isNotifOpen}
+                  className={`relative size-9 sm:size-10 rounded-full border flex items-center justify-center transition-all cursor-pointer ${
+                    isNotifOpen
+                      ? "bg-[#46242E] border-[#46242E] text-[#FFF5F8]"
+                      : "bg-[#FFF9FB] border-[#E5B2C3] text-[#5C3640] hover:bg-[#FAE6EE] hover:text-[#B54368]"
+                  }`}
+                >
+                  <Bell className="h-4 w-4 sm:h-[18px] sm:w-[18px]" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C8557A] px-1 text-[9px] font-extrabold text-white ring-2 ring-[#FFF4F8]">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {isNotifOpen && (
+                  <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl border border-[#E5B2C3] bg-[#FFF6F9] shadow-[0_18px_42px_rgba(130,36,70,0.22)] overflow-hidden z-50">
+                    <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#EBC1CF] bg-[#FAE8EF]/70">
+                      <span className="text-xs font-extrabold text-[#3E2329]">
+                        Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          disabled={isMarkingRead}
+                          onClick={handleMarkAllRead}
+                          className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9E385A] hover:text-[#46242E] cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCheck className="w-3 h-3" />
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#F0CBD8]/70">
+                      {notifications.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs font-medium text-[#8C6570]">
+                          No order updates yet.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 8).map((item, idx) => {
+                          const id = item.ID ?? item.id ?? String(idx);
+                          const isRead = Boolean(item.IsRead ?? item.is_read);
+                          const title =
+                            item.Title ?? item.title ?? "Order Update";
+                          const msg = item.Message ?? item.message ?? "";
+                          const created = item.CreatedAt ?? item.created_at;
+
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => handleNotifClick(item)}
+                              className={`w-full text-left px-3.5 py-2.5 transition-colors hover:bg-[#FAE8EF]/65 cursor-pointer ${
+                                !isRead ? "bg-white" : "bg-transparent opacity-80"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-xs font-bold text-[#3E2329] leading-snug">
+                                  {title}
+                                </span>
+                                {!isRead && (
+                                  <span className="mt-1 size-2 rounded-full bg-[#C8557A] shrink-0" />
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#6E4D55] line-clamp-2">
+                                {msg}
+                              </p>
+                              {created && (
+                                <span className="mt-1 block text-[10px] font-semibold text-[#9E7581]">
+                                  {new Date(created).toLocaleDateString("en-IN", {
+                                    day: "2-digit",
+                                    month: "short",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Wishlist */}
             <Link
@@ -325,8 +504,8 @@ const Navbar = ({ cartCount = 3, wishlistCount = 5 }: NavbarProps) => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search dresses, tops, brands..."
-                aria-label="Search boutique products"
+                placeholder="Search crochet bags, plushies, flowers..."
+                aria-label="Search crochet products"
                 className="w-full h-10 pl-10 pr-20 rounded-full bg-white border border-[#E2ADC0] text-xs sm:text-sm font-medium text-[#3E2329] placeholder:text-[#A47D88] focus:outline-none focus:border-[#C8557A] focus:ring-2 focus:ring-[#C8557A]/25"
               />
               <button

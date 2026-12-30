@@ -148,6 +148,45 @@ export const authApi = createApi({
       }),
     }),
 
+    sendPhoneOtp: builder.mutation<{ message: string }, { phone: string }>({
+      query: (body) => ({
+        url: "/auth/send-phone-otp",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    verifyPhoneOtp: builder.mutation<
+      { message: string; phone_verified?: boolean },
+      { phone: string; otp: string }
+    >({
+      query: (body) => ({
+        url: "/auth/verify-phone-otp",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["User"],
+    }),
+
+    forgotPassword: builder.mutation<{ message: string }, { email: string }>({
+      query: (body) => ({
+        url: "/auth/forgot-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
+    resetPassword: builder.mutation<
+      { message: string },
+      { email: string; otp: string; new_password: string }
+    >({
+      query: (body) => ({
+        url: "/auth/reset-password",
+        method: "POST",
+        body,
+      }),
+    }),
+
     logout: builder.mutation<void, void>({
       query: () => ({
         url: '/logout',
@@ -195,4 +234,8 @@ export const {
   useLazyGetUserProfileQuery,
   useVerifyEmailOtpMutation,
   useResendEmailOtpMutation,
+  useSendPhoneOtpMutation,
+  useVerifyPhoneOtpMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
 } = authApi

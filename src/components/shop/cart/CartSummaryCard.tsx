@@ -27,7 +27,11 @@ interface CartSummaryCardProps {
   availableCredit: number;
   useStoreCredit: boolean;
   hasOutOfStockItems: boolean;
-  onApplyCoupon: (code: string) => { ok: boolean; message: string };
+  onApplyCoupon: (
+    code: string
+  ) =>
+    | { ok: boolean; message: string }
+    | Promise<{ ok: boolean; message: string }>;
   onRemoveCoupon: () => void;
   onToggleStoreCredit: () => void;
   onCheckout: () => void;
@@ -56,13 +60,13 @@ const CartSummaryCard = ({
     totals.sellingTotal >= 1499 ? 0 : STANDARD_SHIPPING_FEE
   );
 
-  const handleCouponSubmit = (e: React.FormEvent) => {
+  const handleCouponSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError(null);
     const cleaned = couponInput.trim();
     if (!cleaned) return;
 
-    const result = onApplyCoupon(cleaned);
+    const result = await onApplyCoupon(cleaned);
     if (result.ok) {
       setCouponInput("");
     } else {
@@ -90,11 +94,10 @@ const CartSummaryCard = ({
         {/* Applied Coupon Pill or Manual Input */}
         {appliedCoupon ? (
           <div
-            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
-              couponStatus.eligible
-                ? "bg-emerald-50/90 border-emerald-300 text-emerald-900"
-                : "bg-amber-50/90 border-amber-300 text-amber-900"
-            }`}
+            className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${couponStatus.eligible
+              ? "bg-emerald-50/90 border-emerald-300 text-emerald-900"
+              : "bg-amber-50/90 border-amber-300 text-amber-900"
+              }`}
           >
             <div className="flex items-center gap-2 min-w-0">
               <Tag className="w-3.5 h-3.5 shrink-0" />
@@ -108,8 +111,8 @@ const CartSummaryCard = ({
                       ? "Free shipping unlocked"
                       : `Saving ${formatINR(couponStatus.discount)}`
                     : `Add ${formatINR(
-                        appliedCoupon.minOrder - totals.sellingTotal
-                      )} more to activate`}
+                      appliedCoupon.minOrder - totals.sellingTotal
+                    )} more to activate`}
                 </p>
               </div>
             </div>
@@ -160,16 +163,15 @@ const CartSummaryCard = ({
                 <button
                   key={c.id}
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     setCouponError(null);
-                    const res = onApplyCoupon(c.code);
+                    const res = await onApplyCoupon(c.code); // <-- add await
                     if (!res.ok) setCouponError(res.message);
                   }}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed text-[10px] font-bold transition-colors cursor-pointer ${
-                    meetsMin
-                      ? "border-[#C8557A] bg-[#FAE8EF] text-[#8C3554] hover:bg-[#F3CAD8]"
-                      : "border-[#DFB8C6] bg-white/80 text-[#9E7581]"
-                  }`}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-dashed text-[10px] font-bold transition-colors cursor-pointer ${meetsMin
+                    ? "border-[#C8557A] bg-[#FAE8EF] text-[#8C3554] hover:bg-[#F3CAD8]"
+                    : "border-[#DFB8C6] bg-white/80 text-[#9E7581]"
+                    }`}
                 >
                   <span>{c.code}</span>
                   <span className="opacity-75">· {c.badge}</span>
@@ -202,14 +204,12 @@ const CartSummaryCard = ({
               aria-checked={useStoreCredit}
               aria-label="Use PikaPika Store Credit"
               onClick={onToggleStoreCredit}
-              className={`relative shrink-0 w-11 h-6 rounded-full transition-colors cursor-pointer ${
-                useStoreCredit ? "bg-[#C8557A]" : "bg-[#E2C2CD]"
-              }`}
+              className={`relative shrink-0 w-11 h-6 rounded-full transition-colors cursor-pointer ${useStoreCredit ? "bg-[#C8557A]" : "bg-[#E2C2CD]"
+                }`}
             >
               <span
-                className={`block size-5 rounded-full bg-white shadow-sm transform transition-transform ${
-                  useStoreCredit ? "translate-x-[22px]" : "translate-x-0.5"
-                }`}
+                className={`block size-5 rounded-full bg-white shadow-sm transform transition-transform ${useStoreCredit ? "translate-x-[22px]" : "translate-x-0.5"
+                  }`}
               />
             </button>
           </div>

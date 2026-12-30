@@ -5,6 +5,7 @@ import { productApi } from '@/redux/services/productApi';
 import { categoryApi } from '@/redux/services/categoryApi';
 import { brandApi } from '@/redux/services/brandApi';
 import { attributeApi } from '@/redux/services/attributeApi';
+import { baseApi } from '@/redux/services/baseApi';
 export const store = createReduxStore({
     reducer: {
         auth: authReducer,
@@ -12,8 +13,9 @@ export const store = createReduxStore({
         [productApi.reducerPath]: productApi.reducer,
         [categoryApi.reducerPath]: categoryApi.reducer,
         [brandApi.reducerPath]: brandApi.reducer,
-        [attributeApi.reducerPath]: attributeApi.reducer
+        [attributeApi.reducerPath]: attributeApi.reducer,
+        [baseApi.reducerPath]: baseApi.reducer,
     },
     middleware: (getDefaultMiddleware) =>
-        getDefaultMiddleware().concat(authApi.middleware, productApi.middleware,categoryApi.middleware, brandApi.middleware, attributeApi.middleware),
+        getDefaultMiddleware().concat(authApi.middleware, productApi.middleware,categoryApi.middleware, brandApi.middleware, attributeApi.middleware, baseApi.middleware),
 });

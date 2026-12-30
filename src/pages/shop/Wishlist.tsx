@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Heart,
+  Loader2,
   RotateCcw,
   Search,
   ShoppingBag,
@@ -14,7 +16,15 @@ import {
 import AbstractCuteBackground from "@/components/shop/AbstractCuteBackground";
 import WishlistCard from "@/components/shop/wishlist/WishlistCard";
 import QuickSizeSheet from "@/components/shop/wishlist/QuickSizeSheet";
-import { MOCK_WISHLIST, type WishlistItem } from "@/components/shop/types/wishlist";
+import type { WishlistItem } from "@/components/shop/types/wishlist";
+
+import {
+  useGetWishlistQuery,
+  useMoveWishlistToCartMutation,
+  useRemoveWishlistItemMutation,
+  useToggleWishlistMutation,
+  type BackendWishlistItem,
+} from "@/redux/services/wishlistApi";
 
 type WishlistFilter = "All" | "In Stock" | "Price Drop" | "Out of Stock";
 
@@ -30,13 +40,77 @@ interface ToastState {
   undoItem?: WishlistItem;
 }
 
+const NOTIFY_STORAGE_KEY = "pikapika_restock_alerts";
+
+function mapBackendWishlistItem(wi: BackendWishlistItem): WishlistItem {
+  const sizeVal =
+    wi.attributes?.Size || wi.attributes?.size || "Standard";
+  const colorVal =
+    wi.attributes?.Color || wi.attributes?.color || "Classic";
+  const drop =
+    wi.price > wi.final_price
+      ? Math.round((wi.price - wi.final_price) * 100) / 100
+      : 0;
+
+  return {
+    id: wi.variant_id,
+    productId: wi.product_id,
+    variantId: wi.variant_id,
+    sku: wi.sku,
+    name: wi.product_name,
+    brand: wi.brand_name || "PikaPika Crochet",
+    category: "Handmade Crochet",
+    color: colorVal,
+    selectedSize: sizeVal,
+    availableSizes: [sizeVal],
+    price: wi.final_price,
+    originalPrice: wi.price,
+    priceDropAmount: drop > 0 ? drop : undefined,
+    stock: wi.stock,
+    inStock: wi.in_stock,
+    img: wi.image_url,
+    addedAt: wi.added_at,
+  } as unknown as WishlistItem;
+}
+
+function getApiError(err: unknown, fallback: string): string {
+  if (typeof err === "object" && err !== null && "data" in err) {
+    const data = (err as { data?: { message?: string; error?: string } }).data;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+  }
+  return fallback;
+}
+
 const Wishlist = () => {
-  // Later: replace with `const { data, isLoading } = useGetWishlistQuery()`
-  const [items, setItems] = useState<WishlistItem[]>(MOCK_WISHLIST);
+  const {
+    data: wishlistData,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetWishlistQuery();
+
+  const [removeWishlistItem] = useRemoveWishlistItemMutation();
+  const [toggleWishlist] = useToggleWishlistMutation();
+  const [moveWishlistToCart] = useMoveWishlistToCartMutation();
+
+  const items = useMemo(
+    () => (wishlistData?.items ?? []).map(mapBackendWishlistItem),
+    [wishlistData?.items]
+  );
+
   const [activeFilter, setActiveFilter] = useState<WishlistFilter>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [notifyIds, setNotifyIds] = useState<Record<string, boolean>>({});
+  const [isMovingAll, setIsMovingAll] = useState(false);
+  const [notifyIds, setNotifyIds] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem(NOTIFY_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
   const [sizeSheetItem, setSizeSheetItem] = useState<WishlistItem | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -86,32 +160,41 @@ const Wishlist = () => {
     });
   }, [items, activeFilter, searchQuery]);
 
-  const handleRemove = (target: WishlistItem) => {
-    // Wire RTK Query: removeFromWishlist(target.productId)
-    setItems((prev) => prev.filter((i) => i.id !== target.id));
-    setToast({
-      message: `Removed ${target.name}`,
-      undoItem: target,
-    });
+  const handleRemove = async (target: WishlistItem) => {
+    try {
+      await removeWishlistItem(target.id).unwrap();
+      setToast({
+        message: `Removed ${target.name}`,
+        undoItem: target,
+      });
+    } catch (err) {
+      setToast({ message: getApiError(err, "Could not remove item right now.") });
+    }
   };
 
-  const handleUndoRemove = () => {
+  const handleUndoRemove = async () => {
     if (!toast?.undoItem) return;
     const restored = toast.undoItem;
-    // Wire RTK Query: addToWishlist(restored.productId)
-    setItems((prev) => [restored, ...prev]);
     setToast(null);
+    try {
+      await toggleWishlist(restored.id).unwrap();
+    } catch (err) {
+      setToast({ message: getApiError(err, "Could not restore item.") });
+    }
   };
 
-  const executeMoveToBag = (target: WishlistItem, chosenSize: string) => {
-    // Wire RTK Query:
-    // await addToCart({ product_id: target.productId, variant_id: target.variantId, size: chosenSize, quantity: 1 })
-    // await removeFromWishlist(target.productId)
-    setItems((prev) => prev.filter((i) => i.id !== target.id));
-    setSizeSheetItem(null);
-    setToast({
-      message: `Moved "${target.name}" (${chosenSize}) to Bag ♡`,
-    });
+  const executeMoveToBag = async (target: WishlistItem, chosenSize: string) => {
+    try {
+      await moveWishlistToCart({ variant_id: target.id, quantity: 1 }).unwrap();
+      setSizeSheetItem(null);
+      setToast({
+        message: `Moved "${target.name}" (${chosenSize}) to Bag ♡`,
+      });
+    } catch (err) {
+      setToast({
+        message: getApiError(err, "Item is out of stock or unavailable."),
+      });
+    }
   };
 
   const handleMoveClick = (target: WishlistItem) => {
@@ -119,25 +202,44 @@ const Wishlist = () => {
       setSizeSheetItem(target);
       return;
     }
-    executeMoveToBag(target, target.selectedSize);
+    void executeMoveToBag(target, target.selectedSize);
   };
 
-  const handleMoveAllInStock = () => {
+  const handleMoveAllInStock = async () => {
     const available = items.filter((i) => i.inStock);
-    if (!available.length) return;
-    // Wire RTK Query: moveAllWishlistToCart(available.map(i => i.productId))
-    setItems((prev) => prev.filter((i) => !i.inStock));
-    setToast({
-      message: `Moved ${available.length} in-stock ${
-        available.length === 1 ? "piece" : "pieces"
-      } to Bag ♡`,
-    });
+    if (!available.length || isMovingAll) return;
+
+    setIsMovingAll(true);
+    try {
+      const results = await Promise.allSettled(
+        available.map((item) =>
+          moveWishlistToCart({ variant_id: item.id, quantity: 1 }).unwrap()
+        )
+      );
+      const movedCount = results.filter((r) => r.status === "fulfilled").length;
+      if (movedCount > 0) {
+        setToast({
+          message: `Moved ${movedCount} in-stock ${
+            movedCount === 1 ? "piece" : "pieces"
+          } to Bag ♡`,
+        });
+      } else {
+        setToast({ message: "Could not move items to bag right now." });
+      }
+    } finally {
+      setIsMovingAll(false);
+    }
   };
 
   const handleToggleNotify = (target: WishlistItem) => {
     const nextState = !notifyIds[target.id];
-    // Wire RTK Query: toggleRestockAlert({ product_id: target.productId, enabled: nextState })
-    setNotifyIds((prev) => ({ ...prev, [target.id]: nextState }));
+    const updated = { ...notifyIds, [target.id]: nextState };
+    setNotifyIds(updated);
+    try {
+      localStorage.setItem(NOTIFY_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage quota errors
+    }
     setToast({
       message: nextState
         ? `We'll notify you when "${target.name}" restocks!`
@@ -154,13 +256,11 @@ const Wishlist = () => {
 
       <AbstractCuteBackground />
 
-      {/* Warm Dusty-Rose Wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F9DFEA]/70 via-[#F5D2DF]/55 to-[#F1C5D5]/70"
       />
 
-      {/* Toast with Optional One-Tap Undo */}
       {toast && (
         <div
           role="status"
@@ -203,7 +303,7 @@ const Wishlist = () => {
                   </span>
                 </div>
                 <p className="hidden sm:block text-xs text-[#754E59]">
-                  Price-drop alerts, restock reminders & quick move to bag
+                  Price-drop alerts, restock reminders &amp; quick move to bag
                 </p>
               </div>
             </div>
@@ -212,10 +312,15 @@ const Wishlist = () => {
               {counts["In Stock"] > 0 && (
                 <button
                   type="button"
+                  disabled={isMovingAll}
                   onClick={handleMoveAllInStock}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#B04064] hover:from-[#BF4B70] hover:to-[#9C3557] text-white text-[11px] sm:text-xs font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#B04064] hover:from-[#BF4B70] hover:to-[#9C3557] disabled:opacity-60 text-white text-[11px] sm:text-xs font-bold shadow-sm active:scale-95 transition-all cursor-pointer"
                 >
-                  <ShoppingBag className="w-3.5 h-3.5" />
+                  {isMovingAll ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                  )}
                   <span className="hidden sm:inline">Move All to Bag</span>
                   <span className="sm:hidden">Bag All</span>
                   <span className="px-1.5 py-0.5 text-[9px] leading-none rounded-full bg-white/25">
@@ -243,7 +348,6 @@ const Wishlist = () => {
             </div>
           </div>
 
-          {/* Expandable Search */}
           {(searchOpen || searchQuery) && (
             <div className="relative mt-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
               <Search className="w-3.5 h-3.5 text-[#9E385A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -252,7 +356,7 @@ const Wishlist = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search saved items, brands, or categories..."
+                placeholder="Search saved crochet pieces..."
                 className="w-full h-9 sm:h-10 pl-9 pr-8 rounded-full bg-white border border-[#E2ADC0] text-xs sm:text-sm text-[#3E2329] placeholder:text-[#9E7883] focus:outline-none focus:ring-2 focus:ring-[#C8557A]/30"
               />
               {searchQuery && (
@@ -268,7 +372,6 @@ const Wishlist = () => {
             </div>
           )}
 
-          {/* Availability & Price-Drop Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2.5 mt-2.5 border-t border-[#E8B8C8]/75">
             {FILTER_TABS.map((tab) => {
               const isActive = activeFilter === tab;
@@ -299,8 +402,29 @@ const Wishlist = () => {
           </div>
         </header>
 
-        {/* ==================== WISHLIST GRID OR EMPTY STATE ==================== */}
-        {filteredItems.length === 0 ? (
+        {/* ==================== LOADING / ERROR / WISHLIST GRID ==================== */}
+        {isLoading ? (
+          <section className="rounded-2xl border border-[#E8B7C7] bg-[#FFF6F9]/95 p-12 flex flex-col items-center justify-center gap-2">
+            <Loader2 className="w-6 h-6 animate-spin text-[#C8557A]" />
+            <p className="text-xs font-bold text-[#754E59]">
+              Loading your saved wishlist...
+            </p>
+          </section>
+        ) : isError ? (
+          <section className="rounded-2xl border border-[#DC819E] bg-[#FCE2EB]/95 p-8 text-center space-y-2.5">
+            <AlertCircle className="w-7 h-7 text-[#B8305B] mx-auto" />
+            <p className="text-sm font-bold text-[#962247]">
+              Unable to load your wishlist right now.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-5 py-2 rounded-full bg-[#46242E] text-white text-xs font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </section>
+        ) : filteredItems.length === 0 ? (
           <section className="rounded-2xl sm:rounded-[1.75rem] border border-[#E8B7C7] bg-[#FFF6F9]/95 p-8 sm:p-12 text-center shadow-[0_10px_28px_rgba(166,64,98,0.11)]">
             <div className="mx-auto mb-3 size-12 rounded-full bg-[#F8D7E3] border border-[#E3A6BA] flex items-center justify-center">
               <Heart className="w-5 h-5 text-[#B54368]" />
@@ -312,16 +436,16 @@ const Wishlist = () => {
             </h2>
             <p className="text-xs sm:text-sm text-[#754E59] mt-1 mb-5 max-w-sm mx-auto">
               {items.length === 0
-                ? "Tap the heart on any boutique piece to keep track of price drops and restocks."
+                ? "Tap the heart on any crochet piece to keep track of price drops and restocks."
                 : "Try switching filter tabs or clearing your search term."}
             </p>
             {items.length === 0 ? (
               <Link
-                to="/shop"
+                to="/shop/products"
                 className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#B04064] text-white text-xs font-bold shadow-sm"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Explore Boutique
+                Explore Crochet Shop
               </Link>
             ) : (
               <button
@@ -352,7 +476,6 @@ const Wishlist = () => {
         )}
       </div>
 
-      {/* Quick Size Selection Bottom Sheet / Modal */}
       <QuickSizeSheet
         item={sizeSheetItem}
         onClose={() => setSizeSheetItem(null)}

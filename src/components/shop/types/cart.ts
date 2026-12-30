@@ -83,7 +83,8 @@ export function calculateCartTotals(
   items: CartItem[],
   appliedCoupon: CouponRecord | null,
   useStoreCredit: boolean,
-  availableCredit: number
+  availableCredit: number,
+  serverCouponDiscount?: number
 ): CartTotals {
   const activeItems = items.filter((i) => i.stock > 0);
 
@@ -100,11 +101,14 @@ export function calculateCartTotals(
       ? 0
       : STANDARD_SHIPPING_FEE;
 
-  const couponCalc = calculateCouponDiscount(
-    appliedCoupon,
-    sellingTotal,
-    baseShipping
-  );
+  const couponCalc =
+    serverCouponDiscount !== undefined
+      ? {
+          discount: Math.min(serverCouponDiscount, sellingTotal),
+          waivesShipping: false,
+          eligible: serverCouponDiscount > 0,
+        }
+      : calculateCouponDiscount(appliedCoupon, sellingTotal, baseShipping);
 
   const shippingFee = couponCalc.waivesShipping ? 0 : baseShipping;
   const couponDiscount = couponCalc.waivesShipping ? 0 : couponCalc.discount;

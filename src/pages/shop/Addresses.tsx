@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Loader2,
   MapPin,
   Plus,
 } from "lucide-react";
@@ -11,19 +12,89 @@ import {
 import AbstractCuteBackground from "@/components/shop/AbstractCuteBackground";
 import AddressCard from "@/components/shop/addresses/AddressCard";
 import AddressFormSheet from "@/components/shop/addresses/AddressFormSheet";
-import {
-  MOCK_ADDRESSES,
-  type AddressFormValues,
-  type AddressLabel,
-  type AddressRecord,
+import type {
+  AddressFormValues,
+  AddressLabel,
+  AddressRecord,
 } from "@/components/shop/types/address";
+
+import {
+  useCreateAddressMutation,
+  useDeleteAddressMutation,
+  useGetAddressesQuery,
+  useSetDefaultAddressMutation,
+  useUpdateAddressMutation,
+  type BackendAddress,
+  type UpsertAddressPayload,
+} from "@/redux/services/addressApi";
 
 type FilterLabel = "All" | AddressLabel;
 const FILTER_LABELS: FilterLabel[] = ["All", "Home", "Work", "Other"];
 
+function mapBackendAddress(addr: BackendAddress): AddressRecord {
+  const labelMap: Record<BackendAddress["AddressType"], AddressLabel> = {
+    home: "Home",
+    work: "Work",
+    other: "Other",
+  };
+  return {
+    id: addr.ID,
+    recipientName: addr.FullName,
+    phone: addr.Phone,
+    street: [addr.AddressLine1, addr.AddressLine2].filter(Boolean).join(", "),
+    landmark: addr.Landmark || "",
+    city: addr.City,
+    state: addr.State,
+    pincode: addr.Pincode,
+    label: labelMap[addr.AddressType] ?? "Home",
+    isDefault: addr.IsDefault,
+  };
+}
+
+function toUpsertPayload(
+  values: AddressFormValues,
+  forceDefault: boolean
+): UpsertAddressPayload {
+  return {
+    full_name: values.recipientName.trim(),
+    phone: values.phone.trim(),
+    address_line1: values.street.trim(),
+    landmark: values.landmark?.trim() || "",
+    city: values.city.trim(),
+    state: values.state.trim(),
+    pincode: values.pincode.trim(),
+    address_type: values.label.toLowerCase() as "home" | "work" | "other",
+    is_default: values.isDefault || forceDefault,
+  };
+}
+
+function getApiError(err: unknown, fallback: string): string {
+  if (typeof err === "object" && err !== null && "data" in err) {
+    const data = (err as { data?: { message?: string; error?: string } }).data;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+  }
+  return fallback;
+}
+
 const Addresses = () => {
-  // Later: replace with `const { data, isLoading } = useGetAddressesQuery()`
-  const [addresses, setAddresses] = useState<AddressRecord[]>(MOCK_ADDRESSES);
+  const {
+    data: rawAddresses = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useGetAddressesQuery();
+
+  const [createAddress] = useCreateAddressMutation();
+  const [updateAddress] = useUpdateAddressMutation();
+  const [setDefaultAddress] = useSetDefaultAddressMutation();
+  const [deleteAddress, { isLoading: isDeleting }] = useDeleteAddressMutation();
+
+  const addresses = useMemo(
+    () => rawAddresses.map(mapBackendAddress),
+    [rawAddresses]
+  );
+
   const [activeFilter, setActiveFilter] = useState<FilterLabel>("All");
   const [formOpen, setFormOpen] = useState(false);
   const [editingAddress, setEditingAddress] = useState<AddressRecord | null>(
@@ -34,11 +105,10 @@ const Addresses = () => {
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2400);
+    const t = setTimeout(() => setToastMessage(null), 2600);
     return () => clearTimeout(t);
   }, [toastMessage]);
 
-  // Keep default address pinned first
   const visibleAddresses = useMemo(() => {
     const filtered =
       activeFilter === "All"
@@ -68,61 +138,46 @@ const Addresses = () => {
     setFormOpen(true);
   };
 
-  const handleSaveAddress = (
+  const handleSaveAddress = async (
     values: AddressFormValues,
     existingId?: string
   ) => {
-    // Wire RTK Query: existingId ? updateAddress({ id: existingId, ...values }) : createAddress(values)
-    setAddresses((prev) => {
-      const shouldBeDefault = values.isDefault || prev.length === 0;
-      const cleared = shouldBeDefault
-        ? prev.map((a) => ({ ...a, isDefault: false }))
-        : prev;
-
+    const payload = toUpsertPayload(values, addresses.length === 0);
+    try {
       if (existingId) {
-        const updated = cleared.map((a) =>
-          a.id === existingId
-            ? { ...values, id: a.id, isDefault: shouldBeDefault }
-            : a
-        );
-        // Ensure at least one default always exists
-        if (!updated.some((a) => a.isDefault) && updated.length > 0) {
-          updated[0] = { ...updated[0], isDefault: true };
-        }
-        return updated;
+        await updateAddress({ id: existingId, body: payload }).unwrap();
+        setToastMessage("Address updated ✓");
+      } else {
+        await createAddress(payload).unwrap();
+        setToastMessage("New address saved ♡");
       }
-
-      return [
-        { ...values, id: `addr-${Date.now()}`, isDefault: shouldBeDefault },
-        ...cleared,
-      ];
-    });
-
-    setFormOpen(false);
-    setEditingAddress(null);
-    setToastMessage(
-      existingId ? "Address updated ✓" : "New address saved ♡"
-    );
+      setFormOpen(false);
+      setEditingAddress(null);
+    } catch (err) {
+      setToastMessage(
+        getApiError(err, "Could not save address. Check phone & pincode.")
+      );
+    }
   };
 
-  const handleSetDefault = (id: string) => {
-    // Wire RTK Query: setDefaultAddress(id)
-    setAddresses((prev) => prev.map((a) => ({ ...a, isDefault: a.id === id })));
-    setToastMessage("Default shipping address updated ✓");
+  const handleSetDefault = async (id: string) => {
+    try {
+      await setDefaultAddress(id).unwrap();
+      setToastMessage("Default shipping address updated ✓");
+    } catch (err) {
+      setToastMessage(getApiError(err, "Could not update default address."));
+    }
   };
 
-  const confirmDelete = () => {
-    if (!deleteTarget) return;
-    // Wire RTK Query: deleteAddress(deleteTarget.id)
-    setAddresses((prev) => {
-      const remaining = prev.filter((a) => a.id !== deleteTarget.id);
-      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
-        remaining[0] = { ...remaining[0], isDefault: true };
-      }
-      return remaining;
-    });
-    setDeleteTarget(null);
-    setToastMessage("Address removed.");
+  const confirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    try {
+      await deleteAddress(deleteTarget.id).unwrap();
+      setDeleteTarget(null);
+      setToastMessage("Address removed.");
+    } catch (err) {
+      setToastMessage(getApiError(err, "Could not remove address right now."));
+    }
   };
 
   return (
@@ -134,13 +189,11 @@ const Addresses = () => {
 
       <AbstractCuteBackground />
 
-      {/* Warm Dusty-Rose Wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F9DFEA]/70 via-[#F5D2DF]/55 to-[#F1C5D5]/70"
       />
 
-      {/* Toast */}
       {toastMessage && (
         <div
           role="status"
@@ -173,7 +226,7 @@ const Addresses = () => {
                   </span>
                 </div>
                 <p className="hidden sm:block text-xs text-[#754E59]">
-                  Manage delivery & return pickup locations across India
+                  Manage delivery &amp; return pickup locations across India
                 </p>
               </div>
             </div>
@@ -188,7 +241,6 @@ const Addresses = () => {
             </button>
           </div>
 
-          {/* Label Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2.5 mt-2.5 border-t border-[#E8B8C8]/75">
             {FILTER_LABELS.map((label) => {
               const isActive = activeFilter === label;
@@ -219,8 +271,29 @@ const Addresses = () => {
           </div>
         </header>
 
-        {/* ==================== ADDRESS GRID ==================== */}
-        {visibleAddresses.length === 0 ? (
+        {/* ==================== LOADING / ERROR / ADDRESS GRID ==================== */}
+        {isLoading ? (
+          <section className="rounded-2xl border border-[#E8B7C7] bg-[#FFF6F9]/95 p-12 flex flex-col items-center justify-center gap-2">
+            <Loader2 className="w-6 h-6 animate-spin text-[#C8557A]" />
+            <p className="text-xs font-bold text-[#754E59]">
+              Loading your saved addresses...
+            </p>
+          </section>
+        ) : isError ? (
+          <section className="rounded-2xl border border-[#DC819E] bg-[#FCE2EB]/95 p-8 text-center space-y-2.5">
+            <AlertCircle className="w-7 h-7 text-[#B8305B] mx-auto" />
+            <p className="text-sm font-bold text-[#962247]">
+              Unable to load addresses right now.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-5 py-2 rounded-full bg-[#46242E] text-white text-xs font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </section>
+        ) : visibleAddresses.length === 0 ? (
           <section className="rounded-2xl sm:rounded-[1.75rem] border border-[#E8B7C7] bg-[#FFF6F9]/95 p-8 sm:p-12 text-center shadow-[0_10px_28px_rgba(166,64,98,0.11)]">
             <div className="mx-auto mb-3 size-12 rounded-full bg-[#F8D7E3] border border-[#E3A6BA] flex items-center justify-center">
               <MapPin className="w-5 h-5 text-[#B54368]" />
@@ -258,7 +331,6 @@ const Addresses = () => {
         )}
       </div>
 
-      {/* Add / Edit Bottom Sheet */}
       <AddressFormSheet
         open={formOpen}
         editingAddress={editingAddress}
@@ -270,7 +342,6 @@ const Addresses = () => {
         onSave={handleSaveAddress}
       />
 
-      {/* Delete Confirmation Bottom Sheet */}
       {deleteTarget && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -279,7 +350,7 @@ const Addresses = () => {
           aria-label="Confirm delete address"
         >
           <div
-            onClick={() => setDeleteTarget(null)}
+            onClick={() => !isDeleting && setDeleteTarget(null)}
             className="fixed inset-0 bg-[#3E2329]/50 backdrop-blur-sm"
           />
           <div className="relative z-10 w-full sm:max-w-sm rounded-t-[1.5rem] sm:rounded-[2rem] border-t sm:border border-rose-300 bg-[#FFF6F9] px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl space-y-3 text-center animate-in slide-in-from-bottom sm:zoom-in-95 duration-200">
@@ -295,16 +366,19 @@ const Addresses = () => {
             <div className="flex gap-2 pt-1">
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
-                className="flex-1 py-2.5 rounded-full bg-[#F8DCE6] text-[#4A2B33] text-xs font-bold cursor-pointer"
+                className="flex-1 py-2.5 rounded-full bg-[#F8DCE6] text-[#4A2B33] text-xs font-bold cursor-pointer disabled:opacity-55"
               >
                 Keep
               </button>
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={confirmDelete}
-                className="flex-1 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-55 text-white text-xs font-bold cursor-pointer"
               >
+                {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 Remove
               </button>
             </div>

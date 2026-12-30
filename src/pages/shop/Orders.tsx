@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Loader2,
   RotateCcw,
   Search,
   ShoppingBag,
@@ -14,48 +16,234 @@ import OrderCard from "@/components/shop/orders/OrderCard";
 import ReturnRequestSheet from "@/components/shop/orders/ReturnRequestSheet";
 import {
   formatINR,
-  MOCK_ORDERS,
   type OrderRecord,
   type ReturnRequestPayload,
 } from "@/components/shop/types/order";
+
+import {
+  useCancelOrderMutation,
+  useGetMyOrdersQuery,
+  useLazyGetOrderInvoiceQuery,
+  useRequestReturnMutation,
+} from "@/redux/services/ordersApi";
 
 type FilterTab = "All" | "Active" | "Delivered" | "Cancelled";
 
 const FILTER_TABS: FilterTab[] = ["All", "Active", "Delivered", "Cancelled"];
 
-/** Generates a clean printable invoice until your Go backend PDF endpoint is wired */
-function openPrintableInvoice(order: OrderRecord) {
+interface BackendInvoice {
+  InvoiceNumber?: string;
+  invoice_number?: string;
+  SellerGSTIN?: string;
+  seller_gstin?: string;
+  TaxableAmount?: number;
+  taxable_amount?: number;
+  CGSTAmount?: number;
+  cgst_amount?: number;
+  SGSTAmount?: number;
+  sgst_amount?: number;
+  IGSTAmount?: number;
+  igst_amount?: number;
+  TotalAmount?: number;
+  total_amount?: number;
+}
+
+function escapeHtml(raw: string): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getApiError(err: unknown, fallback: string): string {
+  if (typeof err === "object" && err !== null && "data" in err) {
+    const data = (err as { data?: { message?: string; error?: string } }).data;
+    if (data?.message) return data.message;
+    if (data?.error) return data.error;
+  }
+  return fallback;
+}
+
+function mapOrderStatus(rawStatus: string, shipmentStatus?: string): OrderRecord["status"] {
+  const s = (rawStatus || "").toLowerCase();
+  const sh = (shipmentStatus || "").toLowerCase();
+
+  if (s === "cancelled") return "Cancelled";
+  if (s === "delivered") return "Delivered";
+  if (sh.includes("out_for_delivery") || s === "out_for_delivery") {
+    return "Out for Delivery";
+  }
+  if (s === "shipped" || sh.includes("transit") || sh.includes("picked")) {
+    return "Shipped";
+  }
+  return "Processing";
+}
+
+function buildEtaText(status: OrderRecord["status"], courier?: string): string {
+  switch (status) {
+    case "Delivered":
+      return "Delivered safely ♡";
+    case "Cancelled":
+      return "Order cancelled";
+    case "Out for Delivery":
+      return courier ? `Out for delivery via ${courier}` : "Out for delivery today";
+    case "Shipped":
+      return courier ? `In transit via ${courier}` : "In transit to your pincode";
+    default:
+      return "Preparing your handmade crochet parcel";
+  }
+}
+
+// Handles Go's PascalCase structs as well as snake_case JSON payloads
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function mapBackendOrder(raw: any): { record: OrderRecord; uuid: string } {
+  const uuid = String(raw.ID ?? raw.id ?? "");
+  const displayId = String(raw.OrderNumber ?? raw.order_number ?? uuid.slice(0, 8));
+  const shipment = (raw.Shipments ?? raw.shipments)?.[0];
+  const rawStatus = String(raw.Status ?? raw.status ?? "pending");
+  const status = mapOrderStatus(rawStatus, shipment?.Status ?? shipment?.status);
+  const courier = String(shipment?.CourierName ?? shipment?.courier_name ?? "");
+  const trackingId = String(
+    shipment?.AWBCode ?? shipment?.awb_code ?? "Pending AWB"
+  );
+
+  const rawItems = raw.OrderItems ?? raw.order_items ?? [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const items = rawItems.map((oi: any) => {
+    const unitPaise = Number(oi.ProductPrice ?? oi.product_price ?? 0);
+    const variant = oi.Variant ?? oi.variant;
+    const img =
+      variant?.Images?.[0]?.ImageURL ??
+      variant?.images?.[0]?.url ??
+      oi.ImageURL ??
+      "";
+    return {
+      id: String(oi.ID ?? oi.id ?? oi.VariantID ?? ""),
+      productId: String(variant?.ProductID ?? variant?.product_id ?? ""),
+      name: String(oi.ProductName ?? oi.product_name ?? "Crochet Piece"),
+      variant: String(oi.SKU ?? oi.sku ?? "Standard"),
+      qty: Number(oi.Quantity ?? oi.quantity ?? 1),
+      price: Math.round((unitPaise / 100) * 100) / 100,
+      img,
+    };
+  });
+
+  const totalPaise = Number(raw.TotalAmount ?? raw.total_amount ?? 0);
+  const total = Math.round((totalPaise / 100) * 100) / 100;
+  const subtotal = items.reduce(
+    (sum: number, i: { price: number; qty: number }) => sum + i.price * i.qty,
+    0
+  );
+  const shippingFee = total > subtotal ? Math.round((total - subtotal) * 100) / 100 : 0;
+  const discount = subtotal > total ? Math.round((subtotal - total) * 100) / 100 : 0;
+
+  const addr = raw.Address ?? raw.address;
+  const shippingName = String(addr?.FullName ?? addr?.full_name ?? "Customer");
+  const shippingAddress = addr
+    ? [
+        addr.AddressLine1 ?? addr.address_line1,
+        addr.AddressLine2 ?? addr.address_line2,
+        addr.City ?? addr.city,
+        addr.State ?? addr.state,
+        addr.Pincode ?? addr.pincode,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "Saved delivery address";
+
+  const createdAt = raw.CreatedAt ?? raw.created_at;
+  const dateStr = createdAt
+    ? new Date(createdAt).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "";
+
+  const payMethod = String(raw.PaymentMethod ?? raw.payment_method ?? "prepaid");
+
+  const record = {
+    id: displayId,
+    date: dateStr,
+    status,
+    trackingId,
+    courier: courier || "Shiprocket",
+    etaText: buildEtaText(status, courier),
+    paymentMethod:
+      payMethod.toLowerCase() === "cod" ? "Cash on Delivery" : "Prepaid · Razorpay",
+    shippingName,
+    shippingAddress,
+    subtotal: subtotal || total,
+    discount,
+    shippingFee,
+    total,
+    items,
+  } as unknown as OrderRecord;
+
+  return { record, uuid };
+}
+
+/** XSS-safe printable GST Tax Invoice hydrated from GET /orders/:id/invoice */
+function openPrintableInvoice(order: OrderRecord, invoice?: BackendInvoice | null) {
   const win = window.open("", "_blank", "width=760,height=840");
   if (!win) return;
+
+  const invNumber =
+    invoice?.InvoiceNumber || invoice?.invoice_number || `INV-${order.id}`;
+  const sellerGstin = invoice?.SellerGSTIN || invoice?.seller_gstin || "";
+  const cgst = Math.round(((invoice?.CGSTAmount ?? invoice?.cgst_amount ?? 0) / 100) * 100) / 100;
+  const sgst = Math.round(((invoice?.SGSTAmount ?? invoice?.sgst_amount ?? 0) / 100) / 100);
+  const igst = Math.round(((invoice?.IGSTAmount ?? invoice?.igst_amount ?? 0) / 100) * 100) / 100;
+  const taxable =
+    invoice && (invoice.TaxableAmount ?? invoice.taxable_amount) != null
+      ? Math.round((((invoice.TaxableAmount ?? invoice.taxable_amount) || 0) / 100) * 100) / 100
+      : null;
 
   const rows = order.items
     .map(
       (i) => `
       <tr>
-        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;">${i.name}<br/><small style="color:#754E59">${i.variant}</small></td>
-        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;text-align:center;">${i.qty}</td>
-        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;text-align:right;">${formatINR(i.price * i.qty)}</td>
+        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;">${escapeHtml(i.name)}<br/><small style="color:#754E59">${escapeHtml(i.variant)}</small></td>
+        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;text-align:center;">${Number(i.qty)}</td>
+        <td style="padding:10px 8px;border-bottom:1px solid #f0d4df;text-align:right;">${escapeHtml(formatINR(i.price * i.qty))}</td>
       </tr>`
     )
     .join("");
 
+  const taxLines =
+    taxable !== null
+      ? `
+      <div>Taxable Value: ${escapeHtml(formatINR(taxable))}</div>
+      ${cgst > 0 ? `<div>CGST: ${escapeHtml(formatINR(cgst))}</div>` : ""}
+      ${sgst > 0 ? `<div>SGST: ${escapeHtml(formatINR(sgst))}</div>` : ""}
+      ${igst > 0 ? `<div>IGST: ${escapeHtml(formatINR(igst))}</div>` : ""}
+      `
+      : `
+      <div>Subtotal: ${escapeHtml(formatINR(order.subtotal))}</div>
+      ${order.discount > 0 ? `<div>Discount: -${escapeHtml(formatINR(order.discount))}</div>` : ""}
+      <div>Shipping: ${order.shippingFee === 0 ? "Free" : escapeHtml(formatINR(order.shippingFee))}</div>
+      `;
+
   win.document.write(`<!doctype html>
 <html>
-  <head><title>Invoice ${order.id} - PikaPika</title></head>
+  <head><title>Invoice ${escapeHtml(invNumber)} - PikaPika</title></head>
   <body style="font-family:system-ui,sans-serif;color:#3E2329;padding:32px;max-width:680px;margin:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #E8B7C7;padding-bottom:14px;">
       <div>
-        <h1 style="margin:0;color:#9E385A;">PikaPika Atelier</h1>
-        <small style="color:#754E59;">Tax Invoice · Order ${order.id}</small>
+        <h1 style="margin:0;color:#9E385A;">PikaPika Crochet Atelier</h1>
+        <small style="color:#754E59;">Tax Invoice · ${escapeHtml(invNumber)} (Order ${escapeHtml(order.id)})</small>
+        ${sellerGstin ? `<div style="font-size:11px;color:#754E59;">GSTIN: ${escapeHtml(sellerGstin)}</div>` : ""}
       </div>
       <div style="text-align:right;font-size:13px;">
-        <div><strong>Date:</strong> ${order.date}</div>
-        <div><strong>Payment:</strong> ${order.paymentMethod}</div>
+        <div><strong>Date:</strong> ${escapeHtml(order.date)}</div>
+        <div><strong>Payment:</strong> ${escapeHtml(order.paymentMethod)}</div>
       </div>
     </div>
     <p style="font-size:13px;margin:16px 0;">
-      <strong>Ship To:</strong> ${order.shippingName}<br/>
-      ${order.shippingAddress}
+      <strong>Ship To:</strong> ${escapeHtml(order.shippingName)}<br/>
+      ${escapeHtml(order.shippingAddress)}
     </p>
     <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:12px;">
       <thead>
@@ -68,10 +256,8 @@ function openPrintableInvoice(order: OrderRecord) {
       <tbody>${rows}</tbody>
     </table>
     <div style="margin-top:18px;text-align:right;font-size:14px;line-height:1.7;">
-      <div>Subtotal: ${formatINR(order.subtotal)}</div>
-      <div>Discount: -${formatINR(order.discount)}</div>
-      <div>Shipping: ${order.shippingFee === 0 ? "Free" : formatINR(order.shippingFee)}</div>
-      <div style="font-size:17px;font-weight:700;color:#9E385A;margin-top:4px;">Total Paid: ${formatINR(order.total)}</div>
+      ${taxLines}
+      <div style="font-size:17px;font-weight:700;color:#9E385A;margin-top:4px;">Total Paid: ${escapeHtml(formatINR(order.total))}</div>
     </div>
     <script>window.onload = () => window.print();</script>
   </body>
@@ -80,14 +266,34 @@ function openPrintableInvoice(order: OrderRecord) {
 }
 
 const Orders = () => {
-  // Later: replace `orders` state with `const { data, isLoading } = useGetMyOrdersQuery()`
-  const [orders, setOrders] = useState<OrderRecord[]>(MOCK_ORDERS);
+  const {
+    data: ordersData,
+    isLoading,
+    isError,
+    refetch,
+  } = useGetMyOrdersQuery({ limit: 50 });
+
+  const [cancelOrderMutation] = useCancelOrderMutation();
+  const [requestReturnMutation] = useRequestReturnMutation();
+  const [fetchInvoice] = useLazyGetOrderInvoiceQuery();
+
+  const { orders, uuidByDisplayId } = useMemo(() => {
+    const rawList = ordersData?.orders ?? [];
+    const mapped: OrderRecord[] = [];
+    const idMap: Record<string, string> = {};
+
+    for (const raw of rawList) {
+      const { record, uuid } = mapBackendOrder(raw);
+      mapped.push(record);
+      idMap[record.id] = uuid;
+    }
+    return { orders: mapped, uuidByDisplayId: idMap };
+  }, [ordersData?.orders]);
+
   const [activeFilter, setActiveFilter] = useState<FilterTab>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(
-    MOCK_ORDERS[0]?.id ?? null
-  );
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [returnTargetOrder, setReturnTargetOrder] =
     useState<OrderRecord | null>(null);
   const [returnedOrderIds, setReturnedOrderIds] = useState<string[]>([]);
@@ -95,13 +301,20 @@ const Orders = () => {
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  // Auto-expand the newest order once data loads
+  useEffect(() => {
+    if (!expandedOrderId && orders.length > 0) {
+      setExpandedOrderId(orders[0].id);
+    }
+  }, [orders, expandedOrderId]);
+
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
   }, [searchOpen]);
 
   useEffect(() => {
     if (!toastMessage) return;
-    const t = setTimeout(() => setToastMessage(null), 2400);
+    const t = setTimeout(() => setToastMessage(null), 2600);
     return () => clearTimeout(t);
   }, [toastMessage]);
 
@@ -141,23 +354,58 @@ const Orders = () => {
     });
   }, [orders, activeFilter, searchQuery]);
 
-  const handleCancelOrder = (orderId: string) => {
-    // Wire RTK Query: cancelOrder(orderId)
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? { ...o, status: "Cancelled", etaText: "Order cancelled" }
-          : o
-      )
-    );
-    setToastMessage(`Order ${orderId} cancelled.`);
+  const handleCancelOrder = async (displayId: string) => {
+    const realUuid = uuidByDisplayId[displayId] ?? displayId;
+    try {
+      await cancelOrderMutation({
+        orderId: realUuid,
+        reason: "Cancelled by customer",
+      }).unwrap();
+      setToastMessage(`Order ${displayId} cancelled.`);
+    } catch (err) {
+      setToastMessage(
+        getApiError(err, "Order cannot be cancelled once picked up by courier.")
+      );
+    }
   };
 
-  const handleReturnSubmit = (payload: ReturnRequestPayload) => {
-    // Wire RTK Query: createReturnRequest(payload)
-    setReturnedOrderIds((prev) => [...prev, payload.orderId]);
-    setReturnTargetOrder(null);
-    setToastMessage(`Return scheduled for ${payload.orderId} ♡`);
+  const handleReturnSubmit = async (payload: ReturnRequestPayload) => {
+    const realUuid = uuidByDisplayId[payload.orderId] ?? payload.orderId;
+    const details = payload as ReturnRequestPayload & {
+      reason?: string;
+      notes?: string;
+      comment?: string;
+    };
+    const reasonText = [details.reason, details.notes || details.comment]
+      .filter(Boolean)
+      .join(" — ") || "Customer return request";
+
+    try {
+      await requestReturnMutation({
+        order_id: realUuid,
+        reason: reasonText,
+      }).unwrap();
+      setReturnedOrderIds((prev) =>
+        prev.includes(payload.orderId) ? prev : [...prev, payload.orderId]
+      );
+      setReturnTargetOrder(null);
+      setToastMessage(`Return requested for ${payload.orderId} ♡`);
+    } catch (err) {
+      setToastMessage(
+        getApiError(err, "Could not submit return request right now.")
+      );
+    }
+  };
+
+  const handleDownloadInvoice = async (order: OrderRecord) => {
+    const realUuid = uuidByDisplayId[order.id] ?? order.id;
+    try {
+      const invoice = await fetchInvoice({ orderId: realUuid }).unwrap();
+      openPrintableInvoice(order, invoice);
+    } catch {
+      // Fallback to basic printable slip if invoice endpoint is unavailable
+      openPrintableInvoice(order, null);
+    }
   };
 
   return (
@@ -169,13 +417,11 @@ const Orders = () => {
 
       <AbstractCuteBackground />
 
-      {/* Warm Dusty-Rose Wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F9DFEA]/70 via-[#F5D2DF]/55 to-[#F1C5D5]/70"
       />
 
-      {/* Toast */}
       {toastMessage && (
         <div
           role="status"
@@ -208,7 +454,7 @@ const Orders = () => {
                   </span>
                 </div>
                 <p className="hidden sm:block text-xs text-[#754E59]">
-                  Live shipment tracking, invoices & quick returns
+                  Live Shiprocket tracking, GST invoices &amp; quick returns
                 </p>
               </div>
             </div>
@@ -241,7 +487,6 @@ const Orders = () => {
             </div>
           </div>
 
-          {/* Expandable Search Input */}
           {(searchOpen || searchQuery) && (
             <div className="relative mt-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
               <Search className="w-3.5 h-3.5 text-[#9E385A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -250,7 +495,7 @@ const Orders = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by Order ID, tracking ID, or item..."
+                placeholder="Search by Order ID, AWB tracking ID, or item..."
                 className="w-full h-9 sm:h-10 pl-9 pr-8 rounded-full bg-white border border-[#E2ADC0] text-xs sm:text-sm text-[#3E2329] placeholder:text-[#9E7883] focus:outline-none focus:ring-2 focus:ring-[#C8557A]/30"
               />
               {searchQuery && (
@@ -266,7 +511,6 @@ const Orders = () => {
             </div>
           )}
 
-          {/* Status Filter Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2.5 mt-2.5 border-t border-[#E8B8C8]/75">
             {FILTER_TABS.map((tab) => {
               const isActive = activeFilter === tab;
@@ -297,8 +541,29 @@ const Orders = () => {
           </div>
         </header>
 
-        {/* ==================== ORDER LIST ==================== */}
-        {filteredOrders.length === 0 ? (
+        {/* ==================== LOADING / ERROR / ORDER LIST ==================== */}
+        {isLoading ? (
+          <section className="rounded-2xl border border-[#E8B7C7] bg-[#FFF6F9]/95 p-12 flex flex-col items-center justify-center gap-2">
+            <Loader2 className="w-6 h-6 animate-spin text-[#C8557A]" />
+            <p className="text-xs font-bold text-[#754E59]">
+              Loading your orders...
+            </p>
+          </section>
+        ) : isError ? (
+          <section className="rounded-2xl border border-[#DC819E] bg-[#FCE2EB]/95 p-8 text-center space-y-2.5">
+            <AlertCircle className="w-7 h-7 text-[#B8305B] mx-auto" />
+            <p className="text-sm font-bold text-[#962247]">
+              Unable to load your orders right now.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="px-5 py-2 rounded-full bg-[#46242E] text-white text-xs font-bold cursor-pointer"
+            >
+              Retry
+            </button>
+          </section>
+        ) : filteredOrders.length === 0 ? (
           <section className="rounded-2xl sm:rounded-[1.75rem] border border-[#E8B7C7] bg-[#FFF6F9]/95 p-8 sm:p-12 text-center shadow-[0_10px_28px_rgba(166,64,98,0.11)]">
             <div className="mx-auto mb-3 size-12 rounded-full bg-[#F8D7E3] border border-[#E3A6BA] flex items-center justify-center">
               <ShoppingBag className="w-5 h-5 text-[#B54368]" />
@@ -324,7 +589,7 @@ const Orders = () => {
               </button>
             ) : (
               <Link
-                to="/shop"
+                to="/shop/products"
                 className="inline-flex px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#B04064] text-white text-xs font-bold shadow-sm"
               >
                 Start Shopping ✦
@@ -344,7 +609,7 @@ const Orders = () => {
                     prev === order.id ? null : order.id
                   )
                 }
-                onDownloadInvoice={openPrintableInvoice}
+                onDownloadInvoice={handleDownloadInvoice}
                 onRequestReturn={setReturnTargetOrder}
                 onCancelOrder={handleCancelOrder}
                 onCopyTracking={(id) =>
@@ -356,7 +621,6 @@ const Orders = () => {
         )}
       </div>
 
-      {/* Return Bottom Sheet / Modal */}
       <ReturnRequestSheet
         order={returnTargetOrder}
         onClose={() => setReturnTargetOrder(null)}

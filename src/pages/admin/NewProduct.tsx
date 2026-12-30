@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useDispatch } from "react-redux";
+import { baseApi } from "@/redux/services/baseApi";
 import {
   AlertCircle,
   ArrowLeft,
@@ -40,6 +42,7 @@ function extractApiError(err: unknown): string {
 }
 
 const NewProduct = () => {
+  const dispatch = useDispatch();
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [apiError, setApiError] = useState<string | null>(null);
   const [successToast, setSuccessToast] = useState<string | null>(null);
@@ -91,7 +94,8 @@ const NewProduct = () => {
     return () => clearTimeout(t);
   }, [successToast]);
 
-  const handleSetDefaultVariant = (targetIndex: number) => {
+ const handleSetDefaultVariant = useCallback(
+  (targetIndex: number) => {
     const current = form.getValues("variants") || [];
     current.forEach((_, idx) => {
       form.setValue(
@@ -100,9 +104,12 @@ const NewProduct = () => {
         { shouldDirty: true }
       );
     });
-  };
+  },
+  [form]
+);
 
-  const handleDuplicateVariant = (sourceIndex: number) => {
+ const handleDuplicateVariant = useCallback(
+  (sourceIndex: number) => {
     const source = form.getValues(`variants.${sourceIndex}`);
     if (!source) return;
     append({
@@ -114,7 +121,9 @@ const NewProduct = () => {
       images: [],
       attributes: source.attributes.map((a) => ({ ...a })),
     });
-  };
+  },
+  [form, append]
+);
 
   const handleNext = async () => {
     setApiError(null);
@@ -141,20 +150,26 @@ const NewProduct = () => {
     setApiError(null);
   };
 
-  const onSubmit = async (values: NewProductFormInput) => {
-    setApiError(null);
-    try {
-      const parsed: NewProductFormOutput = newProductFormSchema.parse(values);
-      const formData = buildProductFormData(parsed);
-      await createProduct(formData).unwrap();
+ const onSubmit = async (values: NewProductFormInput) => {
+  if (isCreating) return;
+  setApiError(null);
+  try {
+    const parsed: NewProductFormOutput = newProductFormSchema.parse(values);
+    const formData = buildProductFormData(parsed);
+    await createProduct(formData).unwrap();
 
-      setSuccessToast(`"${parsed.productname}" created successfully ♡`);
-      form.reset(DEFAULT_NEW_PRODUCT_VALUES);
-      setCurrentStep(1);
-    } catch (err) {
-      setApiError(extractApiError(err));
-    }
-  };
+    // Sync AdminProducts, AdminDashboard, Home & AllProducts automatically
+    dispatch(baseApi.util.invalidateTags(["AdminProducts"]));
+
+    setSuccessToast(`"${parsed.productname}" created successfully ♡`);
+    form.reset(DEFAULT_NEW_PRODUCT_VALUES);
+    setCurrentStep(1);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (err) {
+    setApiError(extractApiError(err));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+};
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-b from-[#F7D9E4] via-[#F4CEDC] to-[#F0C2D3] text-[#3E2329] font-['Quicksand',sans-serif] selection:bg-[#E79BB4] selection:text-[#3E2329]">

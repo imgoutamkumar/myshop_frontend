@@ -1,40 +1,109 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Save } from "lucide-react";
+import { CheckCircle2, Loader2, Save } from "lucide-react";
 
 import AdminPageHeader from "@/components/admin/shared/AdminPageHeader";
+import {
+  useGetAdminSettingsQuery,
+  useUpsertAdminSettingMutation,
+} from "@/redux/services/adminApi";
+
+interface StoreConfigState {
+  storeName: string;
+  gstin: string;
+  supportEmail: string;
+  supportPhone: string;
+  freeShippingMin: string;
+  codMaxOrder: string;
+  codFee: string;
+  returnWindowDays: string;
+  autoRouteNearestHub: boolean;
+  requireOtpForCod: boolean;
+}
+
+const DEFAULT_CONFIG: StoreConfigState = {
+  storeName: "PikaPika Crochet Atelier",
+  gstin: "",
+  supportEmail: "care@pikapika.in",
+  supportPhone: "+91 1800-120-4820",
+  freeShippingMin: "1499",
+  codMaxOrder: "5000",
+  codFee: "29",
+  returnWindowDays: "7",
+  autoRouteNearestHub: true,
+  requireOtpForCod: true,
+};
 
 const AdminSettings = () => {
-  const [config, setConfig] = useState({
-    storeName: "PikaPika Atelier",
-    gstin: "20AABCP1234F1Z5",
-    supportEmail: "care@pikapika.in",
-    supportPhone: "+91 1800-120-4820",
-    freeShippingMin: "1499",
-    codMaxOrder: "5000",
-    codFee: "29",
-    returnWindowDays: "7",
-    autoRouteNearestHub: true,
-    requireOtpForCod: true,
-  });
+  const { data: settingsRows = [], isLoading } = useGetAdminSettingsQuery();
+  const [upsertSetting, { isLoading: isSaving }] =
+    useUpsertAdminSettingMutation();
+
+  const [config, setConfig] = useState<StoreConfigState>(DEFAULT_CONFIG);
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(
+    JSON.stringify(DEFAULT_CONFIG)
+  );
   const [toast, setToast] = useState<string | null>(null);
+
+  // Hydrate once server AppConfig returns
+  useEffect(() => {
+    const entry = settingsRows.find(
+      (row) => (row.Key ?? row.key) === "store_settings"
+    );
+    if (!entry) return;
+    const rawVal = entry.Value ?? entry.value;
+    try {
+      const parsed =
+        typeof rawVal === "string" ? JSON.parse(rawVal) : rawVal;
+      if (parsed && typeof parsed === "object") {
+        const merged = { ...DEFAULT_CONFIG, ...parsed };
+        setConfig(merged);
+        setSavedSnapshot(JSON.stringify(merged));
+      }
+    } catch {
+      // Fall back to defaults if stored JSON is malformed
+    }
+  }, [settingsRows]);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2200);
+    const t = setTimeout(() => setToast(null), 2400);
     return () => clearTimeout(t);
   }, [toast]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const isDirty = JSON.stringify(config) !== savedSnapshot;
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Wire RTK Query: updateStoreSettings(config)
-    setToast("Store settings saved ✓");
+    try {
+      await upsertSetting({
+        key: "store_settings",
+        value: config,
+        description: "Global storefront identity, GST billing, shipping & COD caps",
+      }).unwrap();
+      setSavedSnapshot(JSON.stringify(config));
+      setToast("Store settings saved to PostgreSQL ✓");
+    } catch {
+      setToast("Failed to save settings.");
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="p-12 flex items-center justify-center gap-2 text-xs font-bold text-[#754E59]">
+        <Loader2 className="w-4 h-4 animate-spin text-[#C8557A]" />
+        Loading settings...
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-2.5 sm:px-4 lg:px-5 py-3 space-y-3 font-['Quicksand',sans-serif]">
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-[#E5AEC0] bg-[#46242E] px-4 py-2 text-xs font-bold text-[#FFF5F8] shadow-xl">
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#FF9EB8]" />
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-[#E5AEC0] bg-[#46242E] px-4 py-2 text-xs font-bold text-[#FFF5F8] shadow-xl"
+        >
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#FF9EB8] shrink-0" />
           <span>{toast}</span>
         </div>
       )}
@@ -47,21 +116,23 @@ const AdminSettings = () => {
       <form onSubmit={handleSave} className="space-y-3">
         <section className="rounded-2xl border border-[#E6B2C3] bg-[#FFF6F9]/95 p-4 space-y-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9E385A]">
-            Store Identity & Billing
+            Store Identity &amp; Billing
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {[
-              { key: "storeName", label: "Store Name" },
-              { key: "gstin", label: "GSTIN Number" },
-              { key: "supportEmail", label: "Support Email" },
-              { key: "supportPhone", label: "Support Toll-Free" },
-            ].map((f) => (
+            {(
+              [
+                { key: "storeName", label: "Store Name" },
+                { key: "gstin", label: "GSTIN Number" },
+                { key: "supportEmail", label: "Support Email" },
+                { key: "supportPhone", label: "Support Toll-Free" },
+              ] as const
+            ).map((f) => (
               <label key={f.key} className="space-y-1 block">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E4450]">
                   {f.label}
                 </span>
                 <input
-                  value={config[f.key as keyof typeof config] as string}
+                  value={config[f.key]}
                   onChange={(e) =>
                     setConfig((c) => ({ ...c, [f.key]: e.target.value }))
                   }
@@ -74,22 +145,24 @@ const AdminSettings = () => {
 
         <section className="rounded-2xl border border-[#E6B2C3] bg-[#FFF6F9]/95 p-4 space-y-3">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#9E385A]">
-            Checkout, COD & Return Rules
+            Checkout, COD &amp; Return Rules
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              { key: "freeShippingMin", label: "Free Ship Min (₹)" },
-              { key: "codMaxOrder", label: "COD Max Cap (₹)" },
-              { key: "codFee", label: "COD Fee (₹)" },
-              { key: "returnWindowDays", label: "Return Days" },
-            ].map((f) => (
+            {(
+              [
+                { key: "freeShippingMin", label: "Free Ship Min (₹)" },
+                { key: "codMaxOrder", label: "COD Max Cap (₹)" },
+                { key: "codFee", label: "COD Fee (₹)" },
+                { key: "returnWindowDays", label: "Return Days" },
+              ] as const
+            ).map((f) => (
               <label key={f.key} className="space-y-1 block">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#6E4450]">
                   {f.label}
                 </span>
                 <input
                   type="number"
-                  value={config[f.key as keyof typeof config] as string}
+                  value={config[f.key]}
                   onChange={(e) =>
                     setConfig((c) => ({ ...c, [f.key]: e.target.value }))
                   }
@@ -110,7 +183,7 @@ const AdminSettings = () => {
                 {
                   key: "requireOtpForCod",
                   label: "Require Phone OTP for COD",
-                  desc: "Prevent fake COD orders using verified mobile numbers",
+                  desc: "Reduce fake COD orders using verified mobile numbers",
                 },
               ] as const
             ).map((t) => {
@@ -150,10 +223,15 @@ const AdminSettings = () => {
         <div className="flex justify-end">
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#A63A5D] text-white text-xs sm:text-sm font-bold shadow-md cursor-pointer"
+            disabled={!isDirty || isSaving}
+            className="inline-flex items-center gap-1.5 px-6 py-2.5 rounded-full bg-gradient-to-r from-[#CF5A7F] to-[#A63A5D] disabled:opacity-50 text-white text-xs sm:text-sm font-bold shadow-md cursor-pointer"
           >
-            <Save className="w-4 h-4" />
-            Save Configuration
+            {isSaving ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            {isSaving ? "Saving..." : isDirty ? "Save Configuration" : "Saved"}
           </button>
         </div>
       </form>

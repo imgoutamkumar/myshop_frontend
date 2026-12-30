@@ -20,11 +20,14 @@ import React from 'react'
 import NotFound from './pages/shop/NotFound'
 import NewProduct from './pages/admin/NewProduct'
 import Cart from './pages/shop/Cart'
+import AdminProfile from './pages/admin/AdminProfile'
 
 
 function App() {
 
   const VerifyEmail = React.lazy(() => import("@/pages/auth/VerifyEmail"));
+  const VerifyPhone = React.lazy(() => import("@/pages/auth/VerifyPhone"));
+  const ForgotPassword = React.lazy(() => import("@/pages/auth/ForgotPassword"));
 
   const OrdersPage = React.lazy(() => import("@/pages/shop/Orders"));
   const ReturnsPage = React.lazy(() => import("@/pages/shop/Returns"));
@@ -44,7 +47,8 @@ function App() {
   const AdminBanners = React.lazy(() => import("@/pages/admin/AdminBanners"));
   const AdminSupport = React.lazy(() => import("@/pages/admin/AdminSupport"));
   const AdminSettings = React.lazy(() => import("@/pages/admin/AdminSettings"));
-
+  const AdminProfile = React.lazy(() => import("@/pages/admin/AdminProfile"));
+  
   return (
     <Routes>
       {/* default redirect to login */}
@@ -63,6 +67,7 @@ function App() {
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
         <Route path="verify-email" element={<VerifyEmail />} />
+        <Route path="forgot-password" element={<ForgotPassword />} />
       </Route>
 
       <Route element={<RoleGuard allowedRoles={["user"]} />}>
@@ -84,6 +89,7 @@ function App() {
           <Route path="rewards" element={<RewardsPage />} />
           {/* <Route path="settings" element={<SettingsPage />} /> */}
           <Route path="support" element={<SupportPage />} />
+          <Route path="verify-phone" element={<VerifyPhone />} />
         </Route>
       </Route>
 
@@ -103,6 +109,7 @@ function App() {
           <Route path="banners" element={<AdminBanners />} />
           <Route path="support" element={<AdminSupport />} />
           <Route path="settings" element={<AdminSettings />} />
+          <Route path="profile" element={<AdminProfile />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
   ArrowLeft,
   Check,
@@ -25,7 +26,6 @@ import TicketCard from "@/components/shop/support/TicketCard";
 import CreateTicketSheet from "@/components/shop/support/CreateTicketSheet";
 import {
   MOCK_FAQS,
-  MOCK_TICKETS,
   type CreateTicketPayload,
   type SupportCategory,
   type SupportTicket,
@@ -40,17 +40,29 @@ const QUICK_SELF_SERVICE = [
   { to: "/shop/orders", label: "Track Order", icon: Package },
   { to: "/shop/returns", label: "Start Return", icon: RotateCcw },
   { to: "/shop/addresses", label: "Addresses", icon: MapPin },
-  { to: "/shop/settings", label: "Phone OTP", icon: ShieldCheck },
+  { to: "/shop/verify-phone", label: "Phone OTP", icon: ShieldCheck },
 ];
 
 const Support = () => {
-  // Later: replace with `useGetSupportTicketsQuery()` & `useGetFaqsQuery()`
-  const [tickets, setTickets] = useState<SupportTicket[]>(MOCK_TICKETS);
+  const userId = useSelector(
+    (state: { auth?: { user?: { id?: string; ID?: string } } }) =>
+      state.auth?.user?.id ?? state.auth?.user?.ID ?? "guest"
+  );
+  const storageKey = `pikapika_support_tickets_${userId}`;
+
+  const [tickets, setTickets] = useState<SupportTicket[]>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      return saved ? (JSON.parse(saved) as SupportTicket[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [viewMode, setViewMode] = useState<ViewMode>("faqs");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [expandedTicketId, setExpandedTicketId] = useState<string | null>(
-    MOCK_TICKETS[0]?.id ?? null
+    tickets[0]?.id ?? null
   );
 
   const [ticketSheetOpen, setTicketSheetOpen] = useState(false);
@@ -61,6 +73,14 @@ const Support = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(tickets));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [storageKey, tickets]);
 
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
@@ -82,7 +102,6 @@ const Support = () => {
   };
 
   const handleCreateTicket = (payload: CreateTicketPayload) => {
-    // Wire RTK Query: await createSupportTicket(payload).unwrap()
     const newId = `TKT-${Math.floor(4100 + Math.random() * 890)}`;
     const created: SupportTicket = {
       id: newId,
@@ -102,7 +121,7 @@ const Support = () => {
         {
           id: `m-auto-${Date.now()}`,
           sender: "support",
-          text: `Thanks for reaching out! Ticket ${newId} is logged and our care specialist typically replies within 2 hours (9 AM – 9 PM IST).`,
+          text: `Thanks for reaching out! Ticket ${newId} is logged. For urgent order help, email ${SUPPORT_EMAIL} with your Order ID.`,
           timestamp: "Auto-reply",
         },
       ],
@@ -116,7 +135,6 @@ const Support = () => {
   };
 
   const handleReplyToTicket = (ticketId: string, text: string) => {
-    // Wire RTK Query: await replySupportTicket({ ticketId, text }).unwrap()
     setTickets((prev) =>
       prev.map((t) =>
         t.id === ticketId
@@ -136,7 +154,7 @@ const Support = () => {
           : t
       )
     );
-    setToastMessage("Reply sent to PikaPika Care.");
+    setToastMessage("Reply added to your ticket.");
   };
 
   const handleCopy = async (label: string, value: string) => {
@@ -159,13 +177,11 @@ const Support = () => {
 
       <AbstractCuteBackground />
 
-      {/* Warm Dusty-Rose Wash */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#F9DFEA]/70 via-[#F5D2DF]/55 to-[#F1C5D5]/70"
       />
 
-      {/* Toast */}
       {toastMessage && (
         <div
           role="status"
@@ -190,10 +206,10 @@ const Support = () => {
               </Link>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-2xl font-serif font-semibold text-[#3E2329] truncate">
-                  Help & Support
+                  Help &amp; Support
                 </h1>
                 <p className="hidden sm:block text-xs text-[#754E59]">
-                  Quick answers, live support tickets & direct care channels
+                  Crochet care guides, delivery help &amp; direct studio support
                 </p>
               </div>
             </div>
@@ -227,7 +243,6 @@ const Support = () => {
             </div>
           </div>
 
-          {/* Expandable Search */}
           {(searchOpen || searchQuery) && (
             <div className="relative mt-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
               <Search className="w-3.5 h-3.5 text-[#9E385A] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -239,7 +254,7 @@ const Support = () => {
                   setSearchQuery(e.target.value);
                   if (viewMode !== "faqs") setViewMode("faqs");
                 }}
-                placeholder="Search returns, UPI refund, pickup OTP, sizing..."
+                placeholder="Search returns, UPI refund, yarn care, delivery..."
                 className="w-full h-9 sm:h-10 pl-9 pr-8 rounded-full bg-white border border-[#E2ADC0] text-xs sm:text-sm text-[#3E2329] placeholder:text-[#9E7883] focus:outline-none focus:ring-2 focus:ring-[#C8557A]/30"
               />
               {searchQuery && (
@@ -255,7 +270,6 @@ const Support = () => {
             </div>
           )}
 
-          {/* Segmented FAQs / My Tickets Switcher */}
           <div className="grid grid-cols-2 gap-1.5 pt-2.5 mt-2.5 border-t border-[#E8B8C8]/75">
             <button
               type="button"
@@ -266,7 +280,7 @@ const Support = () => {
                   : "bg-[#F8DCE6] text-[#6E4450] hover:bg-[#F2C7D7]"
               }`}
             >
-              FAQs & Guides
+              FAQs &amp; Guides
             </button>
             <button
               type="button"
@@ -328,8 +342,8 @@ const Support = () => {
                   No support tickets yet
                 </h2>
                 <p className="text-xs sm:text-sm text-[#754E59]">
-                  Have a question about an order, refund, or delivery? Our team
-                  is here daily.
+                  Have a question about an order, refund, or handmade crochet
+                  piece? Our team is here daily.
                 </p>
                 <button
                   type="button"
@@ -373,7 +387,6 @@ const Support = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {/* Instant Ticket / Chat */}
             <button
               type="button"
               onClick={() => openTicketModal()}
@@ -392,7 +405,6 @@ const Support = () => {
               </span>
             </button>
 
-            {/* Toll-Free Phone */}
             <button
               type="button"
               onClick={() => handleCopy("Support Number", SUPPORT_PHONE)}
@@ -416,7 +428,6 @@ const Support = () => {
               )}
             </button>
 
-            {/* Support Email */}
             <button
               type="button"
               onClick={() => handleCopy("Support Email", SUPPORT_EMAIL)}
@@ -443,7 +454,6 @@ const Support = () => {
         </section>
       </div>
 
-      {/* Create Ticket Bottom Sheet / Modal */}
       <CreateTicketSheet
         open={ticketSheetOpen}
         defaultCategory={sheetCategory}
